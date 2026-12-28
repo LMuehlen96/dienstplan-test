@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dienstplan-Test</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#007a56">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dienstplan-Test">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#e9f5ee);--g:#00a862;--mist:light-dark(#eafaf2,#0f2419);--line:light-dark(#d6e6dc,#24402f);--mute:light-dark(#4d5a52,#9db5a6);--card:light-dark(#fff,#0b1c13);--warn:light-dark(#8a4b00,#ffc27a);--red:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(30px,5vw,46px)}h2{font-size:24px}h3{font-size:20px}h4{margin:18px 0 6px;font-size:15px;color:var(--mute)}
+header{background:var(--g);color:#04150c;padding:28px 16px 22px}
+header .in,main.wrap{max-width:1240px;margin:0 auto}
+header p{margin:0;max-width:62ch}
+.badge{display:inline-block;background:#04150c;color:#eafaf2;border-radius:99px;padding:2px 12px;font-size:13px;margin-bottom:10px}
+main.wrap{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:24px;padding:24px 16px 60px}
+@media(max-width:820px){main.wrap{grid-template-columns:minmax(0,1fr)}}
+aside{display:flex;flex-direction:column;gap:10px}
+.wp{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--ink);font:inherit;cursor:pointer;min-height:44px}
+.wp.on{border-color:var(--g);box-shadow:inset 4px 0 0 var(--g)}
+.wp small{display:block;color:var(--mute);font-size:13px}
+form,label{display:flex;flex-direction:column;gap:6px}
+label{font-size:14px;color:var(--mute)}
+input,select,textarea{font:16px Inter,system-ui,sans-serif;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+textarea{min-height:110px;font-family:ui-monospace,monospace;font-size:14px;width:100%}
+button{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--mist);color:var(--ink);cursor:pointer}
+button.pri{background:var(--g);border-color:var(--g);color:#04150c}
+button.link{background:none;border:0;color:var(--mute);text-decoration:underline;padding:8px 0;font-weight:400}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0}
+.muted{color:var(--mute);margin:.3em 0}
+section{margin-bottom:28px}
+.import{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.tile{background:var(--mist);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.tile h3{font-size:17px;margin:0}
+#drop.over{outline:3px dashed var(--g)}
+#stage{border:2px solid var(--g);border-radius:12px;padding:18px;margin:16px 0;background:var(--card)}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.seg{display:flex;gap:0;margin:8px 0}.seg button{border-radius:0;flex:1}.seg button:first-child{border-radius:8px 0 0 8px}.seg button:last-child{border-radius:0 8px 8px 0}
+.seg button[aria-checked=true]{background:var(--g);color:#04150c;border-color:var(--g)}
+.hint{color:var(--g);font-weight:600;margin:4px 0}.err{color:var(--red)}.warn{color:var(--warn);margin:4px 0}
+ul.shifts,ul.codes{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+ul.shifts li,ul.codes li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:8px 12px;border-radius:8px;background:var(--mist);border-left:5px solid var(--g)}
+ul.shifts li span,ul.codes li span{color:var(--mute);font-size:14px}
+label.chk{flex-direction:row;align-items:center;gap:10px}label.chk input{min-height:auto;width:20px;height:20px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{border-radius:999px;padding:6px 12px;min-height:40px}.chip.sel{background:var(--g);color:#04150c;border-color:var(--g)}
+.qnav{justify-content:space-between;align-items:center}.qnav b{font-size:17px}
+.qgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0 12px}.qh{text-align:center;font-weight:700;font-size:13px}
+.qd{background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:space-between;min-height:56px;padding:4px 2px;border-radius:8px}.qd small{font-size:12px}.qd b{font-size:13px;overflow-wrap:anywhere;line-height:1.1}
+.qd.we{background:var(--mist);border-color:var(--g)}.qd.on{background:var(--g);color:#04150c;border-color:var(--g)}.qd.off{background:var(--line,#ddd)}
+input[type=range]{accent-color:var(--g);min-height:auto}
+.pick{position:relative;overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:8px;touch-action:pan-x pan-y pinch-zoom}.pick canvas{display:block;width:100%;height:auto;cursor:crosshair}
+ul.shifts.cols{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+ul.shifts li.nt{border-left-color:#3f51b5}ul.shifts li.ad{border-left-color:#c58b00}ul.shifts li.today{outline:2px solid var(--g)}
+ul.codes li .x{margin-left:auto;min-height:36px;padding:4px 12px;background:none}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:min(92vw,560px);background:#04150c;color:#eafaf2;padding:12px 18px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}#toast.bad{background:var(--red);color:#fff}
+#confirm{border:2px solid var(--red);border-radius:12px;padding:14px;margin:10px 0}
+.note{font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:12px;margin-top:30px}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header><div class="in">
+<span class="badge">Läuft offline auf deinem Handy</span>
+<h1>Dienstplan rein, Kalender raus</h1>
+<p>Dienstplan fotografieren oder als Excel/CSV einlesen, Kürzel einmal erklären, Dienste in den Kalender übernehmen. Alles passiert auf diesem Gerät – nichts wird hochgeladen.</p>
+</div></header>
+<main class="wrap">
+<aside>
+<h2>Arbeitsstellen</h2>
+<div id="wplist"></div>
+<form id="wpform">
+<label>Name <input id="wpname" placeholder="z. B. Klinikum Nord" autocomplete="off"></label>
+<label>Ort/Adresse (optional) <input id="wpaddr" placeholder="Straße, PLZ Ort" autocomplete="off"></label>
+<label>Bundesland (für Feiertage) <select id="wpreg"></select></label>
+<button class="pri" type="submit">Arbeitsstelle anlegen</button>
+</form>
+<label style="flex-direction:row;align-items:center;gap:10px;margin-top:14px;color:var(--ink)"><input type="checkbox" id="neutral" style="min-height:auto;width:20px;height:20px"> Abwesenheiten (Urlaub, Krank …) in der .ics nur als „Abwesend“</label>
+</aside>
+<div>
+<div id="empty"><h2>Los geht’s</h2><p class="muted">Lege zuerst eine Arbeitsstelle an. Danach kannst du einen Plan einlesen – oder den eingebauten Beispielplan.</p></div>
+<div id="main" hidden>
+<section>
+<h2 id="wptitle"></h2><p class="muted" id="wpsub"></p>
+<div class="import">
+<div class="tile"><h3>Per Tippen</h3><p class="muted">Monatskalender: Kürzel wählen, auf die Tage tippen. Geht für jeden Plan, auch ohne Datei.</p><button id="quickbtn">Schnellerfassung</button></div>
+<div class="tile" id="drop"><h3>Excel oder CSV</h3><p class="muted">.xlsx oder .csv auswählen oder hierher ziehen.</p><input type="file" id="file" accept=".xlsx,.xls,.csv,.txt"></div>
+<div class="tile"><h3>Beispielplan</h3><p class="muted">Fiktiver Teamplan Januar 2027 (drei Personen) und Liste Februar.</p><button id="sample">Beispiel laden</button></div>
+<div class="tile"><h3>Beispiel Teamplan quer</h3><p class="muted">Layout eines echten Plans (Namen erfunden): Kürzel-Tabelle plus Januar und Februar 2027, eine Spalte pro Person. Deine Spalte: „Test, Ich“.</p><button id="sampleq">Beispiel laden</button></div>
+<div class="tile"><h3>Foto</h3><p class="muted">Foto oder Bildschirmfoto wählen. Die Texterkennung läuft hier im Browser, das Bild wird nicht hochgeladen. Beim ersten Mal lädt sie einmalig ca. 5 MB Programmdaten von dieser Seite.</p>
+<input type="file" id="photo" accept="image/*" aria-label="Foto wählen"><p class="hint" id="photostat" aria-live="polite"></p>
+<p class="muted">Oder erkannten Text einfügen und korrigieren:</p>
+<p id="ocrnote" class="muted" aria-live="polite"></p><textarea id="ocrtext" placeholder="Januar 2027&#10;Mo 04.01. F&#10;Di 05.01. N 21:30 - 07:30&#10;Mi 06.01. U"></textarea><button id="ocrgo">Text einlesen</button></div>
+</div>
+<div id="stage" hidden aria-live="polite"></div>
+</section>
+<section>
+<h2>Kommende und importierte Dienste</h2>
+<div class="legend"><span><i style="background:#00a862"></i>Tagdienst</span><span><i style="background:#3f51b5"></i>Nachtdienst</span><span><i style="background:#c58b00"></i>ganztags</span></div>
+<div class="row" id="outbtns" hidden><button class="pri" id="dlbtn" hidden>.ics herunterladen</button><button id="showbtn">.ics-Text anzeigen</button></div>
+<div id="icsbox" hidden><textarea id="icstext" readonly rows="10"></textarea><div class="row"><button id="copybtn">Kopieren</button></div></div>
+<div id="shiftlist"></div>
+</section>
+<section>
+<h2>Gelernte Kürzel</h2>
+<p class="muted" id="person"></p><button class="link" id="forgetp" hidden>eigene Zeile vergessen</button>
+<ul class="codes" id="codes"></ul>
+</section>
+<button id="delwp">Arbeitsstelle löschen</button>
+<div id="confirm" hidden><p id="confirmtxt"></p><div class="row"><button class="pri" id="cyes" style="background:var(--red);border-color:var(--red);color:#fff">Löschen</button><button id="cno">Abbrechen</button></div></div>
+<p class="note">Dienstplan-Test läuft komplett auf diesem Gerät, auch ohne Internet. Fotos, Pläne und Dienste werden nicht hochgeladen und nur in diesem Browser gespeichert. Foto: am besten gerade von oben, ohne Schatten, den ganzen Plan im Bild.</p>
+</div>
+</div>
+</main>
+<div id="toast" role="status"></div>
+<script>{
+const SAMPLE_Q={"_hinweis":"Komplett erfunden (öffentliches Beispiel).","januar":[["Januar","Name","Person 01","Person 02","Person 03","Person 04","Person 05","Person 06","Person 07","Person 08","Person 09","Person 10","Person 11","Person 12","Person 13","Person 14","Person 15","Test, Ich","Person 17","Person 18","Person 19","Person 20","Person 21","Person 22"],["2027","%","100","100","80","100","100","100","100","50","100","50","75","100","100","100","100","100","50","50","100","50","100","50"],["","Std. Soll","133","108","137","155","115","80","100","169","134","123","115","99","107","123","93","91","128","92","125","124","157","113"],["","Std. Ist","85","138","148","95","128","90","150","117","160","159","126","153","104","170","88","85","164","109","117","90","109","92"],["Wochentag","Datum","","","","","","","","","","","","","","","","","","","","","",""],["Fr","01.01.","F","Z1","F","T","Z1","WS","WZ","N2","T","F","","U50","x","x","F","T","F","S","WS","x","WZ","WZ"],["Sa","02.01.","U100","","Z1","x","F","Z1","N1","F","Z2","WS","S","U100","x","Z1","","S","S","","F","Z2","","S2"],["So","03.01.","F","N2","S","","x","N1","U50","x","F","N2","Z2","T","x","T","x","U100","x","U50","x","F","F","U50"],["Mo","04.01.","S","Z1","","WS","S2","S2","Z2","WZ","N2","U100","","U100","F","T","T","N1","x","N1","x","T","T","x"],["Di","05.01.","x","x","T","x","x","N1","x","","T","Z1","U50","S2","F","U50","T","F","U50","WS","S2","F","F","WS"],["Mi","06.01.","N2","WS","WS","U100","x","F","x","WZ","N1","F","T","S2","S2","U100","F","N1","WS","S","Z1","U100","T","x"],["Do","07.01.","U100","F","x","x","x","T","S","WS","U50","U50","S2","WZ","x","S","WZ","N1","x","WZ","Z1","U100","Z2","WS"],["Fr","08.01.","U50","F","S2","Z2","S2","x","x","N1","x","x","U50","","","S","x","F","","x","S","x","x","T"],["Sa","09.01.","WZ","F","T","x","x","WS","","N1","Z1","S2","N1","T","Z1","WZ","F","S","Z2","U100","N1","x","x","U100"],["So","10.01.","F","x","S2","","Z1","F","N2","x","T","N2","Z2","S","U100","Z2","","x","x","Z2","F","F","Z1","F"],["Mo","11.01.","F","F","Z1","Z2","S2","N1","S2","Z1","","U50","Z1","x","x","WS","Z1","F","x","x","N1","F","Z1","S"],["Di","12.01.","U100","WS","x","F","x","F","x","N2","F","WS","F","x","Z2","N2","x","F","N2","S2","T","F","N2","WS"],["Mi","13.01.","F","T","S","S","WS","x","S","N1","WS","T","Z1","S","F","WZ","x","F","U50","T","S2","U100","N2","Z2"],["Do","14.01.","T","T","x","S2","WZ","N1","Z1","x","Z1","N2","","WZ","N1","x","F","U100","Z1","S","Z1","x","F","WS"],["Fr","15.01.","N2","N1","WS","","F","WZ","S2","Z1","x","WS","x","","S2","N2","WS","T","x","N1","N1","F","Z2",""],["Sa","16.01.","Z2","WS","N1","WZ","Z2","F","S2","WS","WZ","S","Z2","WZ","x","Z2","Z2","S","S2","WS","N1","U100","U100","U100"],["So","17.01.","S2","","U50","S","x","Z2","","N1","x","T","Z2","T","S2","F","x","F","x","T","U50","x","U100","WS"],["Mo","18.01.","S2","WZ","U50","WZ","T","F","x","F","WS","T","S","","U100","x","T","N1","F","U100","F","U100","","N1"],["Di","19.01.","U100","","WS","U100","S","U50","U100","Z1","T","Z1","","U50","T","Z1","U100","x","x","Z2","T","Z1","N1","N1"],["Mi","20.01.","x","F","F","T","WZ","F","S2","x","WS","WS","N1","U100","WS","x","S2","F","WS","WZ","x","WZ","U50","x"],["Do","21.01.","N2","Z2","WZ","WS","T","U50","T","Z1","WS","U50","x","WZ","N1","WZ","S","x","U100","F","x","WZ","x","x"],["Fr","22.01.","WS","F","U100","S","x","Z1","WZ","N1","S2","U100","N1","N1","WZ","Z1","WS","N1","Z1","x","U50","x","x","N2"],["Sa","23.01.","T","x","x","x","T","S2","x","F","T","F","U50","F","S2","U100","Z1","T","N2","S","F","S","Z2","F"],["So","24.01.","x","Z2","WZ","WZ","S2","x","T","F","Z2","F","x","N2","WS","N2","x","S","","N1","x","WS","U50","F"],["Mo","25.01.","WS","N2","U100","F","WS","S","","Z1","U50","U100","WS","Z1","N1","T","x","x","Z1","U100","T","U100","WZ","N1"],["Di","26.01.","x","U50","N1","S","U50","S2","N2","Z1","N1","Z1","Z1","x","","S2","x","F","T","WS","U50","T","U50","U50"],["Mi","27.01.","U100","x","x","Z2","T","WZ","T","Z2","N2","U50","","N2","WS","N1","N2","N1","U100","Z1","Z2","Z1","T","F"],["Do","28.01.","S2","N1","F","S","S2","S2","U50","Z1","","Z2","F","S2","Z2","T","N2","F","S","Z2","x","F","Z1","x"],["Fr","29.01.","x","Z2","F","U50","F","x","Z2","U50","U50","U100","N1","S","x","Z1","U50","U100","F","x","WZ","U50","x","x"],["Sa","30.01.","F","F","Z2","x","T","F","WS","T","","WZ","U100","U100","Z2","WS","Z2","T","x","F","S2","S2","Z1","x"],["So","31.01.","S","T","S","x","S","x","WS","U100","U50","Z2","x","T","Z2","Z2","U100","U100","x","T","Z1","S2","WS","F"]],"februar":[["Februar","Name","Person 01","Person 02","Person 03","Person 04","Person 05","Person 06","Person 07","Person 08","Person 09","Person 10","Person 11","Person 12","Person 13","Person 14","Person 15","Test, Ich","Person 17","Person 18","Person 19","Person 20","Person 21","Person 22"],["2027","%","50","100","100","80","100","100","100","100","80","50","50","80","75","100","75","80","75","80","50","50","75","75"],["","Std. Soll","90","156","85","135","121","157","112","83","91","109","166","153","155","82","166","114","153","85","102","140","146","163"],["","Std. Ist","136","115","103","154","135","161","142","91","140","124","132","122","121","165","93","100","122","132","168","143","116","164"],["Wochentag","Datum","","","","","","","","","","","","","","","","","","","","","",""],["Mo","01.02.","x","T","F","U100","F","F","U50","Z2","","Z1","WS","U50","U50","T","U100","T","F","WZ","S2","","F","x"],["Di","02.02.","Z1","WS","N1","","Z1","x","Z2","Z2","U50","F","U100","U50","N2","N1","WZ","x","U100","N1","S2","T","WZ","T"],["Mi","03.02.","WS","x","N1","U50","WZ","WZ","F","U50","x","F","","N1","F","U100","F","U100","","U100","x","F","WS","F"],["Do","04.02.","x","U50","Z1","N1","WZ","x","N1","WZ","N1","U50","x","x","T","Z2","T","x","x","WS","F","F","U100","S"],["Fr","05.02.","Z2","x","x","N1","x","Z2","N2","N2","WS","F","T","","WS","S","S","N1","S","x","WZ","T","U50","F"],["Sa","06.02.","T","U100","Z1","U100","Z1","x","U100","Z2","S","x","U100","N2","Z2","WS","Z1","S","U100","Z2","S2","WZ","U50","F"],["So","07.02.","T","WZ","N2","Z2","Z2","x","WZ","Z1","x","x","U50","Z2","T","N2","T","N1","S2","Z1","F","F","x","Z2"],["Mo","08.02.","U100","x","N2","F","x","Z2","N1","WS","S","S2","F","N2","","","Z1","x","S","Z1","U50","Z2","N1","F"],["Di","09.02.","U100","x","F","T","WZ","N2","x","WZ","x","Z1","F","U100","N2","Z1","WZ","T","N2","F","T","U50","x","N1"],["Mi","10.02.","T","x","U100","Z2","WS","F","F","x","x","Z2","U50","F","F","T","F","x","WZ","U100","N2","WS","F","WS"],["Do","11.02.","F","U50","WS","Z1","x","N2","S2","U100","U100","T","N2","F","N2","N2","x","U100","WZ","Z1","S2","F","U100","x"],["Fr","12.02.","S2","x","x","N1","T","F","S2","x","S2","S2","T","N1","F","x","Z1","T","F","F","Z1","S","F","x"],["Sa","13.02.","F","x","N2","T","N1","x","S","Z1","x","F","WS","","F","x","U50","x","U100","N2","","F","U100",""],["So","14.02.","T","x","","Z2","U100","x","x","U50","WZ","WS","F","U50","U100","x","x","F","N1","F","x","F","Z1","N1"],["Mo","15.02.","WZ","","Z2","U100","","WS","F","F","S2","WS","U100","T","WS","N1","U100","N1","WZ","WS","F","N1","WS","N1"],["Di","16.02.","Z1","N2","F","U50","x","x","x","x","WS","F","N2","F","x","N1","F","U100","WS","N2","WS","x","Z2","Z2"],["Mi","17.02.","N2","F","","S2","F","U50","T","F","N2","N2","F","Z1","T","WS","x","U100","Z1","x","S","Z1","Z2","N1"],["Do","18.02.","N2","x","S","F","WZ","x","F","x","x","","S2","WZ","WS","U100","N1","x","S","N2","Z2","N1","x","x"],["Fr","19.02.","F","S","x","x","Z1","U100","WS","U50","U100","WS","Z1","S2","","F","N2","F","WS","F","Z2","U50","","Z2"],["Sa","20.02.","x","T","WZ","x","x","S2","Z2","S2","F","Z1","Z2","N1","F","x","U50","S","WS","S","F","WZ","T",""],["So","21.02.","N2","x","WZ","x","WS","x","U100","x","N1","WS","WZ","WS","Z2","F","WZ","F","x","N1","S","U100","N2","x"],["Mo","22.02.","WS","F","T","WS","WZ","","x","WZ","Z2","N1","T","N1","S","x","","S","F","","","S2","N2","N2"],["Di","23.02.","F","T","F","F","Z1","S2","S","F","x","S","U50","U100","U100","N1","N1","U100","F","U100","x","U50","U100","Z2"],["Mi","24.02.","Z1","x","N2","","x","Z2","U100","U100","x","x","N2","Z2","x","x","","U100","WZ","U100","x","U100","S2","N1"],["Do","25.02.","U50","","F","x","U100","F","N1","x","","S","x","T","U100","U100","","x","","S","N2","N2","Z2","WZ"],["Fr","26.02.","WS","N1","x","N1","x","N1","F","WZ","Z2","Z1","F","N1","x","F","N2","x","Z2","WZ","F","x","Z2","WZ"],["Sa","27.02.","N1","F","","x","WS","","N2","x","N2","Z2","S","S2","N1","U50","S2","F","T","F","F","x","Z2","F"],["So","28.02.","","","x","N1","F","WZ","F","S","S","S","U100","x","WS","N2","T","F","U100","Z2","U100","T","T","Z2"]],"kuerzel":[["Dienst","Beginn","Ende"],["F","06:00","14:00"],["S","14:00","22:00"],["N1","22:00","06:00"],["T","09:00","17:00"],["S2","12:00","20:00"],["Z1","08:00","16:30"],["Z2","10:00","18:30"],["WZ","11:00","23:00"],["N2","21:00","07:00"],["WS","13:00","21:00"]]};
+// ===== Kernlogik (Port von lib/core/*.dart) =====
+const pad=(n,l=2)=>String(n).padStart(l,'0');
+const isoDate=d=>`${pad(d.getFullYear(),4)}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fmtMin=m=>`${pad(Math.floor(m/60))}:${pad(m%60)}`;
+const mkDate=(y,m,d,h=0,mi=0)=>new Date(y,m-1,d,h,mi);
+const normalizeCode=r=>String(r).trim().replace(/\s+/g,' ').toUpperCase();
+const baseCode=c=>normalizeCode(c).replace(/\s*\(.*\)\s*$/,'').replace(/[\s*!+#°'´`^~]+$/,'').trim();
+
+function makeDef(code,label,kind,start=null,end=null,uses=0,weStart=null,weEnd=null){
+  if(kind==='timed'){
+    if(start==null||end==null)throw new Error('Dienst mit Uhrzeit braucht Beginn und Ende');
+    if((weStart==null)!==(weEnd==null))throw new Error('Wochenend-Zeiten brauchen Beginn und Ende');
+    for(const m of[start,end,...(weStart==null?[]:[weStart,weEnd])])if(m<0||m>=1440)throw new Error('Uhrzeit ungültig');
+    // Beginn == Ende ist erlaubt: 24-Stunden-Dienst.
+  }else{weStart=weEnd=null;}
+  const d={code:normalizeCode(code),label,kind,start,end,uses};if(weStart!=null){d.weStart=weStart;d.weEnd=weEnd;}return d;
+}
+const crosses=d=>d.kind==='timed'&&d.end<=d.start;
+
+class CodeBook{
+  constructor(j={}){this.defs={};this.aliases={...(j.aliases||{})};for(const d of j.defs||[])this.defs[d.code]=d;}
+  lookup(raw){const c=normalizeCode(raw);const d=this.defs[c]||this.defs[this.aliases[c]];if(d)return d;
+    const b=baseCode(c);if(b&&b!==c){const x=this.defs[b]||this.defs[this.aliases[b]];if(x)return x;}
+    // Texterkennung verschluckt Leerzeichen ("NAV2N" statt "NA V2 N"): ohne Leerzeichen vergleichen, nur wenn eindeutig.
+    const k=c.replace(/ /g,'');if(k.length<2)return null;const hit=Object.values(this.defs).filter(d=>d.code.replace(/ /g,'')===k);
+    if(hit.length===1)return hit[0];const al=Object.entries(this.aliases).filter(([a])=>a.replace(/ /g,'')===k);return al.length===1?this.defs[al[0][1]]||null:null;}
+  learn(def){const c=normalizeCode(def.code);if(!c)throw new Error('Leeres Kürzel');const old=this.defs[c];
+    this.defs[c]={...def,code:c,uses:old?old.uses:(def.uses||0)};delete this.aliases[c];}
+  learnAlias(a,c){a=normalizeCode(a);c=normalizeCode(c);if(!this.defs[c])throw new Error(`Kürzel "${c}" ist noch nicht definiert`);if(a!==c)this.aliases[a]=c;}
+  forget(c){c=normalizeCode(c);delete this.defs[c];for(const[k,v]of Object.entries(this.aliases))if(k===c||v===c)delete this.aliases[k];}
+  markUsed(raw){const d=this.lookup(raw);if(d)d.uses++;}
+  list(){return Object.values(this.defs).sort((a,b)=>a.code.localeCompare(b.code));}
+  toJSON(){return{defs:Object.values(this.defs),aliases:this.aliases};}
+}
+const SUGGEST={
+  F:makeDef('F','Frühdienst','timed',360,840),S:makeDef('S','Spätdienst','timed',840,1320),
+  N:makeDef('N','Nachtdienst','timed',1320,360),U:makeDef('U','Urlaub','allDay'),
+  FB:makeDef('FB','Fortbildung','allDay'),X:makeDef('X','frei','off'),'-':makeDef('-','frei','off'),FREI:makeDef('FREI','frei','off'),
+};
+
+// --- Parser ---
+const MONTHS={januar:1,jan:1,'jänner':1,februar:2,feb:2,'märz':3,maerz:3,'mär':3,mrz:3,april:4,apr:4,mai:5,juni:6,jun:6,juli:7,jul:7,august:8,aug:8,september:9,sep:9,sept:9,oktober:10,okt:10,november:11,nov:11,dezember:12,dez:12};
+const WEEKDAYS=new Set(['mo','di','mi','do','fr','sa','so','montag','dienstag','mittwoch','donnerstag','freitag','samstag','sonntag','mon','tue','wed','thu','fri','sat','sun']);
+const isWeekday=s=>WEEKDAYS.has(String(s).trim().toLowerCase().replace(/[.,]/g,''));
+const L='A-Za-zÄÖÜäöü';
+const reDe=new RegExp(`^(?:[${L}]{2,10}\\.?,?\\s+)?(\\d{1,2})\\.(\\d{1,2})\\.(\\d{2}|\\d{4})?$`);
+const reIso=/^(\d{4})-(\d{2})-(\d{2})(?:[T ][\d:.]+)?$/;
+const reSlash=/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/;
+const reOcr=new RegExp(`^([${L}]{2,10}\\.?,?\\s+)?([0-9OoIl|]{1,2}[.,][0-9OoIl|]{1,2}[.,](?:[0-9OoIl|]{2}|[0-9OoIl|]{4})?)$`);
+const reTime=/(\d{1,2})[:.](\d{2})\s*(?:uhr)?[\s|]*(?:-|–|—|bis)[\s|]*(\d{1,2})[:.](\d{2})\s*(?:uhr)?/i;
+function repairOcrDigits(s){const m=reOcr.exec(s);if(!m)return s;return(m[1]||'')+m[2].replace(/[Oo]/g,'0').replace(/[Il|]/g,'1').replace(/,/g,'.');}
+function validDate(y,m,d){if(y<100)y+=2000;if(m<1||m>12||d<1||d>31)return null;const dt=mkDate(y,m,d);return dt.getFullYear()===y&&dt.getMonth()===m-1&&dt.getDate()===d?dt:null;}
+function parseDateCell(raw,defYear){
+  const s=repairOcrDigits(String(raw).trim());if(!s)return null;let m;
+  if(m=reIso.exec(s)){const d=validDate(+m[1],+m[2],+m[3]);return d&&{date:d,yearMissing:false};}
+  if(m=reDe.exec(s)){const miss=m[3]==null;const d=validDate(miss?defYear:+m[3],+m[2],+m[1]);return d&&{date:d,yearMissing:miss};}
+  if(m=reSlash.exec(s)){const d=validDate(+m[3],+m[2],+m[1]);return d&&{date:d,yearMissing:false};}
+  return null;
+}
+function detectMonthYear(grid){
+  const named=new RegExp(`([${L}]{3,9})\\.?\\s+(\\d{4})`,'g');const num=/(?<![\d.])(\d{1,2})[./](\d{4})(?!\d)/;
+  for(const row of grid)for(const cell of [...row,row.join(' ')]){for(const m of String(cell).matchAll(named)){const mon=MONTHS[m[1].toLowerCase()];if(mon)return{year:+m[2],month:mon};}
+    const n=num.exec(cell);if(n&&+n[1]>=1&&+n[1]<=12)return{year:+n[2],month:+n[1]};}
+  // Monat und Jahr untereinander in der Ecke ("Februar" / "2027").
+  const top=grid.slice(0,6);const width=Math.max(0,...top.map(r=>r.length));
+  for(let c=0;c<width;c++){const col=top.map(r=>String(r[c]??'')).filter(Boolean).join(' ');
+    for(const m of col.matchAll(named)){const mon=MONTHS[m[1].toLowerCase()];if(mon)return{year:+m[2],month:mon};}}
+  return null;
+}
+// Tabs trennen Zellen; nur ohne Tabs wird an Leerzeichen getrennt ("NA V2 N" bleibt eine Zelle).
+const textToGrid=t=>t.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>(l.includes('\t')?l.split(/\s*\t\s*/):l.split(/\s+/)).filter(Boolean));
+function toMin(h,m){h=+h;m=+m;if(h===24&&m===0)return 0;if(h>23||m>59)return null;return h*60+m;}
+function splitCodeTime(cell){const tm=reTime.exec(cell);if(!tm)return[cell,null,null];let s=toMin(tm[1],tm[2]),e=toMin(tm[3],tm[4]);if(s==null||e==null||s===e)s=e=null;
+  let code=(cell.slice(0,tm.index)+cell.slice(tm.index+tm[0].length)).trim();if(!code&&s!=null)code=`${fmtMin(s)}-${fmtMin(e)}`;return[code,s,e];}
+const increasing=v=>{let inc=0;for(let i=1;i<v.length;i++)if(v[i]===v[i-1]+1)inc++;return inc>=v.length*0.7;};
+function dedupe(es,w){const seen=new Set(),out=[];for(const x of es){const k=isoDate(x.date)+'|'+x.code;if(seen.has(k))w.push(`${isoDate(x.date)}: doppelter Eintrag "${x.code}" ignoriert`);else{seen.add(k);out.push(x);}}return out;}
+
+function parsePlan(grid,o){
+  grid=grid.map(r=>r.map(c=>String(c??'').trim()));
+  return tryColumns(grid,o)||tryList(grid,o)||tryMatrix(grid,o)||{layout:'unknown',entries:[],people:[],warnings:['Kein bekanntes Plan-Format erkannt (weder Datumsliste noch Tageskopfzeile).']};
+}
+function tryList(grid,o){
+  // Jahr aus Überschrift ("Juli 2027") für Daten ohne Jahr verwenden.
+  const hdr=detectMonthYear(grid);if(hdr)o={...o,defaultYear:hdr.year};
+  const rows=[];
+  for(let r=0;r<grid.length;r++)for(let c=0;c<grid[r].length;c++)if(parseDateCell(grid[r][c],o.defaultYear)){rows.push([r,c]);break;}
+  const headerLike=grid.some(row=>row.filter(c=>parseDateCell(c,o.defaultYear)).length>=7);
+  if(rows.length<3||headerLike)return null;
+  const entries=[],warnings=[];let prev=null,shift=0;
+  for(const[r,dc]of rows){const row=grid[r];const p=parseDateCell(row[dc],o.defaultYear);let date=p.date;
+    if(p.yearMissing){date=mkDate(date.getFullYear()+shift,date.getMonth()+1,date.getDate());
+      if(prev&&(prev-date)/864e5>180){shift++;date=mkDate(date.getFullYear()+1,date.getMonth()+1,date.getDate());}}
+    prev=date;
+    let text=[...row.slice(dc+1),...row.slice(0,dc)].join(' | ');let s=null,e=null;const tm=reTime.exec(text);
+    if(tm){s=toMin(tm[1],tm[2]);e=toMin(tm[3],tm[4]);if(s==null||e==null||s===e){warnings.push(`${isoDate(date)}: unplausible Uhrzeit "${tm[0]}" ignoriert`);s=e=null;}
+      text=text.slice(0,tm.index)+text.slice(tm.index+tm[0].length);}
+    const cells=text.split('|').map(c=>c.trim()).filter(c=>c&&!isWeekday(c)&&!parseDateCell(c,o.defaultYear));
+    let code=cells[0]||'';const note=cells.length>1?cells.slice(1).join(' '):null;
+    if(!code&&s!=null)code=`${fmtMin(s)}-${fmtMin(e)}`;if(!code)continue;
+    entries.push({date,code:normalizeCode(code),start:s,end:e,note});}
+  return{layout:'list',entries:dedupe(entries,warnings),people:[],warnings};
+}
+// Teamplan quer: eine Zeile pro Tag, eine Spalte pro Person.
+const HEADER_WORDS=new Set(['name','namen','%','datum','wochentag','tag','std. soll','std. ist','#n/a']);
+function tryColumns(grid,o){
+  const hdr=detectMonthYear(grid);const defYear=hdr?hdr.year:o.defaultYear;const width=Math.max(0,...grid.map(r=>r.length));
+  let dateCol=-1,best=0;
+  for(let c=0;c<width;c++){const n=grid.filter(r=>c<r.length&&parseDateCell(r[c],defYear)).length;if(n>best){best=n;dateCol=c;}}
+  if(best<7)return null;
+  const dateRows=[];grid.forEach((r,i)=>{if(dateCol<r.length&&parseDateCell(r[dateCol],defYear))dateRows.push(i);});
+  const counts=dateRows.map(r=>grid[r].slice(dateCol+1).filter(c=>c&&!isWeekday(c)&&!reTime.test(c)).length).sort((a,b)=>a-b);
+  if(counts[Math.floor(counts.length/2)]<3)return null;
+  const first=dateRows[0];const labels=new Map();
+  for(let c=dateCol+1;c<width;c++)for(let r=0;r<first;r++){if(c>=grid[r].length)continue;const cell=grid[r][c];
+    if(!cell||/^[\d.,\s%+-]+$/.test(cell)||isWeekday(cell))continue;
+    if(HEADER_WORDS.has(cell.toLowerCase())||detectMonthYear([[cell]]))continue;
+    labels.set(labels.has(cell)?`${cell} (${c+1})`:cell,c);break;}
+  if(labels.size<3)return null;
+  const warnings=[];const people=[...labels.keys()];let col=null;const w=(o.personName||'').trim().toLowerCase();
+  if(w){const all=[...labels.entries()];let hits=all.filter(([k])=>k.toLowerCase()===w);if(!hits.length)hits=all.filter(([k])=>k.toLowerCase().includes(w));
+    if(hits.length===1)col=hits[0][1];if(hits.length>1)warnings.push(`Name "${o.personName}" passt auf mehrere Spalten – bitte auswählen.`);}
+  if(col==null)return{layout:'columns',entries:[],people,warnings,needsPerson:true};
+  const entries=[];let prev=null,shift=0;
+  for(const r of dateRows){const p=parseDateCell(grid[r][dateCol],defYear);let date=p.date;
+    if(p.yearMissing){date=mkDate(date.getFullYear()+shift,date.getMonth()+1,date.getDate());
+      if(prev&&(prev-date)/864e5>180){shift++;date=mkDate(date.getFullYear()+1,date.getMonth()+1,date.getDate());}}
+    prev=date;if(col>=grid[r].length)continue;const cell=grid[r][col];if(!cell)continue;
+    const[code,s,e]=splitCodeTime(cell);if(!code)continue;entries.push({date,code:normalizeCode(code),start:s,end:e,note:null});}
+  return{layout:'columns',entries:dedupe(entries,warnings),people,warnings};
+}
+
+// Kürzel-Tabelle ("Dienst | Beginn | Ende" oder "F 07:30-16:00"): alle Dienste in einem Schritt lernen.
+const reT1=/^(\d{1,2})[:.](\d{2})(?:\s*uhr)?$/i;
+const tMin=s=>{const m=reT1.exec(String(s).trim());return m?toMin(m[1],m[2]):null;};
+function parseCodeTable(grid,defYear=2000){
+  let dateCells=0;const defs=new Map();
+  for(const raw of grid){const row=raw.map(c=>String(c??'').trim()).filter(Boolean);
+    dateCells+=row.filter(c=>parseDateCell(c,defYear)).length;if(row.length<2)continue;const code=row[0];
+    if(!/^[A-Za-zÄÖÜäöü0-9][A-Za-zÄÖÜäöü0-9 .+*\/-]{0,11}$/.test(code)||!/[A-Za-zÄÖÜäöü]/.test(code)||tMin(code)!=null)continue;
+    let s=null,e=null;const times=row.slice(1).map(tMin).filter(v=>v!=null);
+    if(times.length>=2){s=times[0];e=times[1];}
+    else{const m=/(\d{1,2}[:.]\d{2})\s*(?:-|–|—|bis)\s*(\d{1,2}[:.]\d{2})/.exec(row.slice(1).join(' '));if(m){s=tMin(m[1]);e=tMin(m[2]);}}
+    if(s==null||e==null)continue;const c=normalizeCode(code);defs.set(c,makeDef(c,'Dienst '+c,'timed',s,e));}
+  if(defs.size<3||dateCells>=3)return null;
+  return[...defs.values()];
+}
+
+// Vorschlag für unbekannte Kürzel (nie automatisch übernommen).
+function suggestFor(raw,book){
+  const code=normalizeCode(raw);if(SUGGEST[code])return SUGGEST[code];
+  if(/^U\s?\d{1,3}$/.test(code))return makeDef(code,'Urlaub','allDay');
+  if(/^(FOBI|FORTB)/.test(code))return makeDef(code,'Fortbildung','allDay');
+  if(/^(K|KRANK|AU)$/.test(code))return makeDef(code,'Krank','allDay');
+  const m=/^([A-ZÄÖÜ]+)[\s\d].*$/.exec(code);
+  if(m){const b=book.lookup(m[1]);if(b&&b.kind!=='timed')return makeDef(code,b.label,b.kind);}
+  return null;
+}
+function lastMonthYear(rows){for(let i=rows.length-1;i>=0;i--){const f=detectMonthYear([rows[i]]);if(f)return f;}return null;}
+function tryMatrix(grid,o){
+  const headers=[];
+  for(let r=0;r<grid.length;r++){const days={},dates={};
+    grid[r].forEach((cell,c)=>{const d=parseDateCell(cell,o.year??o.defaultYear);if(d){dates[c]=d.date;return;}
+      if(/^\d{1,2}\.?$/.test(cell)){const n=+cell.replace('.','');if(n>=1&&n<=31)days[c]=n;}});
+    if(Object.keys(dates).length>=7)headers.push({row:r,days:{},dates});
+    else if(Object.keys(days).length>=7&&increasing(Object.values(days)))headers.push({row:r,days,dates:{}});}
+  if(!headers.length)return null;
+  const warnings=[],entries=[],people=[];let needsMonth=false,needsPerson=false,usedOpt=false,prevM=null;
+  headers.forEach((h,i)=>{
+    const end=i+1<headers.length?headers[i+1].row:grid.length;let ym=null;const noDates=!Object.keys(h.dates).length;
+    if(noDates){ym=lastMonthYear(grid.slice(i===0?0:headers[i-1].row+1,h.row+1));
+      if(!ym&&headers.length===1)ym=detectMonthYear(grid);
+      if(!ym&&!usedOpt&&o.year!=null&&o.month!=null){ym={year:o.year,month:o.month};usedOpt=true;}
+      if(!ym&&prevM){const n=mkDate(prevM.year,prevM.month+1,1);ym={year:n.getFullYear(),month:n.getMonth()+1};warnings.push(`Block ${i+1}: Monat nicht gefunden, ${ym.month}/${ym.year} angenommen`);}
+      if(!ym)needsMonth=true;else prevM=ym;}
+    const cols=[...Object.keys(h.days),...Object.keys(h.dates)].map(Number).sort((a,b)=>a-b);const first=cols[0];
+    const ppl={};
+    for(let r=h.row+1;r<end;r++){const row=grid[r];const label=row.slice(0,first).filter(Boolean).join(' ').trim();const data=row.slice(first).filter(Boolean);
+      if(!label||!data.length||isWeekday(label))continue;if(data.filter(isWeekday).length>data.length/2)continue;
+      ppl[label]=r;if(!people.includes(label))people.push(label);}
+    let pr=null;const w=(o.personName||'').trim().toLowerCase();
+    if(w){const all=Object.entries(ppl);let hits=all.filter(([k])=>k.toLowerCase()===w);if(!hits.length)hits=all.filter(([k])=>k.toLowerCase().includes(w));
+      if(hits.length===1)pr=hits[0][1];if(hits.length>1)warnings.push(`Name "${o.personName}" passt auf mehrere Zeilen – bitte auswählen.`);}
+    else if(Object.keys(ppl).length===1)pr=Object.values(ppl)[0];
+    if(pr==null){needsPerson=true;return;}
+    if(noDates&&!ym)return;
+    const row=grid[pr];
+    for(const c of cols){if(c>=row.length||!row[c])continue;let date=h.dates[c];
+      if(!date){const day=h.days[c];const d=mkDate(ym.year,ym.month,day);if(d.getMonth()!==ym.month-1){warnings.push(`Tag ${day} existiert im Monat ${ym.month}/${ym.year} nicht – übersprungen`);continue;}date=d;}
+      const[code,s,e]=splitCodeTime(row[c]);if(!code)continue;entries.push({date,code:normalizeCode(code),start:s,end:e,note:null});}
+  });
+  if(needsPerson||needsMonth)return{layout:'matrix',entries:[],people,warnings,needsMonth,needsPerson};
+  return{layout:'matrix',entries:dedupe(entries,warnings),people,warnings};
+}
+
+// --- Feiertage (lokal berechnet; ohne regional begrenzte Feiertage) ---
+const STATES={BW:'Baden-Württemberg',BY:'Bayern',BE:'Berlin',BB:'Brandenburg',HB:'Bremen',HH:'Hamburg',HE:'Hessen',MV:'Mecklenburg-Vorpommern',NI:'Niedersachsen',NW:'Nordrhein-Westfalen',RP:'Rheinland-Pfalz',SL:'Saarland',SN:'Sachsen',ST:'Sachsen-Anhalt',SH:'Schleswig-Holstein',TH:'Thüringen'};
+function easterSunday(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
+  const n=h+l-7*m+114;return mkDate(y,Math.floor(n/31),n%31+1);}
+const holCache={};
+function germanHolidays(y,st){const key=y+'/'+st;if(holCache[key])return holCache[key];const E=easterSunday(y);const ea=o=>mkDate(y,E.getMonth()+1,E.getDate()+o);
+  const any=l=>!!st&&l.includes(st);const h=new Map();const put=(d,n)=>h.set(isoDate(d),n);
+  put(mkDate(y,1,1),'Neujahr');put(ea(-2),'Karfreitag');put(ea(1),'Ostermontag');put(mkDate(y,5,1),'Tag der Arbeit');put(ea(39),'Christi Himmelfahrt');put(ea(50),'Pfingstmontag');
+  put(mkDate(y,10,3),'Tag der Deutschen Einheit');put(mkDate(y,12,25),'1. Weihnachtstag');put(mkDate(y,12,26),'2. Weihnachtstag');
+  if(any(['BW','BY','ST']))put(mkDate(y,1,6),'Heilige Drei Könige');
+  if(any(['BE'])||(st==='MV'&&y>=2023))put(mkDate(y,3,8),'Frauentag');
+  if(any(['BB'])){put(E,'Ostersonntag');put(ea(49),'Pfingstsonntag');}
+  if(any(['BW','BY','HE','NW','RP','SL']))put(ea(60),'Fronleichnam');
+  if(any(['SL']))put(mkDate(y,8,15),'Mariä Himmelfahrt');
+  if(st==='TH'&&y>=2019)put(mkDate(y,9,20),'Weltkindertag');
+  if(any(['BB','MV','SN','ST','TH'])||(any(['HB','HH','NI','SH'])&&y>=2018))put(mkDate(y,10,31),'Reformationstag');
+  if(any(['BW','BY','NW','RP','SL']))put(mkDate(y,11,1),'Allerheiligen');
+  if(st==='SN'){let d=mkDate(y,11,22);while(d.getDay()!==3)d=mkDate(y,11,d.getDate()-1);put(d,'Buß- und Bettag');}
+  return holCache[key]=h;}
+const holidayName=(d,st)=>germanHolidays(d.getFullYear(),st||null).get(isoDate(d))||null;
+// --- Spaltenauswahl auf Fotos (Port von lib/core/column_pick.dart) ---
+// Wörter: {text,left,top,width,height} normiert auf 0..1000, Ursprung oben links.
+const wR=w=>w.left+w.width,wCx=w=>w.left+w.width/2,wCy=w=>w.top+w.height/2;
+function medH(ws){const h=ws.map(w=>w.height).filter(h=>h>0).sort((a,b)=>a-b);return h.length?h[Math.floor(h.length/2)]:10;}
+const nrm=s=>String(s).toLowerCase().replace(/[^a-zäöüß0-9]/g,'');
+function findName(name,ws){if(!name)return null;const parts=name.split(/[\s,]+/).map(nrm).filter(Boolean);if(!parts.length||parts[0].length<2)return null;
+  const tol=medH(ws)*0.6;const starts=ws.filter(w=>nrm(w.text)===parts[0]).sort((a,b)=>a.top-b.top);
+  for(const s of starts){const g=[s];let ok=true;for(const p of parts.slice(1)){const nx=ws.filter(w=>Math.abs(wCy(w)-wCy(s))<tol&&w.left>=wR(g.at(-1))-1).sort((a,b)=>a.left-b.left);
+      if(!nx.length||nrm(nx[0].text)!==p){ok=false;break;}g.push(nx[0]);}if(ok)return g;}
+  return null;}
+function bandAround(g,ws){const tol=medH(ws)*0.6;const l=Math.min(...g.map(w=>w.left)),r=Math.max(...g.map(wR));const cy=wCy(g[0]);
+  const row=ws.filter(w=>Math.abs(wCy(w)-cy)<tol&&!g.includes(w));
+  const L=row.filter(w=>wR(w)<=l+1).map(wR),R=row.filter(w=>w.left>=r-1).map(w=>w.left);
+  return[L.length?Math.max(...L):l-(r-l)/2,R.length?Math.min(...R):r+(r-l)/2];}
+function nameAt(t,ws){const[x0,x1]=bandAround([t],ws);const tol=medH(ws)*0.6;
+  return ws.filter(w=>Math.abs(wCy(w)-wCy(t))<tol&&wCx(w)>=x0&&wCx(w)<=x1).sort((a,b)=>a.left-b.left).map(w=>w.text).join(' ');}
+// Schräglage ausgleichen: Steigung aus Zeilen mit mehreren Wörtern (Feld line), Median.
+// Gibt Kopien mit korrigiertem top zurück (für die Zuordnung; Anzeige nutzt die Originale).
+// Neigung des Fotos: Median der Steigung über Zeilen mit mindestens 3 Wörtern (0 = gerade).
+function skewSlope(ws){const by={};for(const w of ws)if(w.line!=null)(by[w.line]=by[w.line]||[]).push(w);const sl=[];
+  for(const l of Object.values(by)){if(l.length<3)continue;l.sort((a,b)=>a.left-b.left);const a=l[0],b=l.at(-1);const dx=wCx(b)-wCx(a);if(dx>100)sl.push((wCy(b)-wCy(a))/dx);}
+  if(!sl.length)return 0;sl.sort((a,b)=>a-b);const k=sl[Math.floor(sl.length/2)];return Math.abs(k)<0.002?0:k;}
+function deskewWords(ws){const k=skewSlope(ws);if(!k)return ws;
+  return ws.map(w=>({...w,top:w.top-(wCx(w)-500)*k,orig:w}));}
+// Zellen der gewählten Spalte als Rechtecke im Originalbild (0..1000), je Datumszeile eine.
+// Damit kann jede Zelle einzeln, vergrößert, ein zweites Mal gelesen werden.
+function cellRects(ws,x0,x1,defYear){const k=skewSlope(ws);const wsD=k?deskewWords(ws):ws;const m=medH(wsD)*0.5;
+  const inB=w=>wCx(w)>=x0&&wCx(w)<=x1&&w.left<x1-m&&wR(w)>x0+m;
+  const dates=wsD.filter(w=>!inB(w)&&parseDateCell(w.text,defYear)).sort((a,b)=>wCy(a)-wCy(b));if(!dates.length)return [];
+  const gaps=[];for(let i=1;i<dates.length;i++)gaps.push(wCy(dates[i])-wCy(dates[i-1]));gaps.sort((a,b)=>a-b);
+  const sp=gaps.length?gaps[Math.floor(gaps.length/2)]:medH(wsD)*1.5;const xc=(x0+x1)/2;
+  return dates.map(d=>{const y=wCy(d)+(xc-500)*k;return {date:d.text,x0,x1,y0:y-sp*0.5,y1:y+sp*0.5,slope:k};});}
+function columnGrid(ws,x0,x1,defYear){const m=medH(ws)*0.5;const inB=w=>wCx(w)>=x0&&wCx(w)<=x1&&w.left<x1-m&&wR(w)>x0+m;
+  const dates=ws.filter(w=>!inB(w)&&parseDateCell(w.text,defYear)).sort((a,b)=>wCy(a)-wCy(b));const rows=[];
+  const hd=photoHeading(ws,dates.length?dates[0].top:Infinity);if(hd)rows.push([hd]);if(!dates.length)return rows;
+  const gaps=[];for(let i=1;i<dates.length;i++)gaps.push(wCy(dates[i])-wCy(dates[i-1]));gaps.sort((a,b)=>a-b);
+  const sp=gaps.length?gaps[Math.floor(gaps.length/2)]:medH(ws)*1.5;const cells=dates.map(()=>[]);
+  for(const w of ws.filter(inB)){let b=-1,d=Infinity;dates.forEach((x,i)=>{const dd=Math.abs(wCy(w)-wCy(x));if(dd<d){d=dd;b=i;}});if(b>=0&&d<sp*0.5)cells[b].push(w);}
+  dates.forEach((x,i)=>rows.push([x.text,cells[i].sort((a,b)=>a.left-b.left).map(w=>w.text).join(' ')]));return rows;}
+function photoHeading(ws,above){const h=medH(ws);const top=ws.filter(w=>w.top<above);
+  for(const m of top){if(!detectMonthYear([[m.text,'2000']]))continue;
+    const ys=top.filter(y=>/^(19|20)\d\d$/.test(y.text.trim())&&Math.abs(wCy(y)-wCy(m))<h*4&&Math.abs(wCx(y)-wCx(m))<h*12)
+      .sort((a,b)=>(Math.abs(wCy(a)-wCy(m))+Math.abs(wCx(a)-wCx(m)))-(Math.abs(wCy(b)-wCy(m))+Math.abs(wCx(b)-wCx(m))));
+    if(ys.length)return`${m.text} ${ys[0].text}`;}
+  return null;}
+// Zeilen wie mergeOcrLines in Dart: Wörter mit ähnlicher Höhe → eine Zeile, Tab zwischen Lücken.
+function wordsToText(ws){if(!ws.length)return'';const h=medH(ws),thr=h*0.5;const s=[...ws].sort((a,b)=>wCy(a)-wCy(b));const rows=[];
+  for(const w of s){const r=rows.at(-1);if(r&&Math.abs(wCy(w)-r.cy)<thr){r.ws.push(w);r.cy=r.ws.reduce((a,x)=>a+wCy(x),0)/r.ws.length;}else rows.push({cy:wCy(w),ws:[w]});}
+  return rows.map(r=>{r.ws.sort((a,b)=>a.left-b.left);let out='';r.ws.forEach((w,i)=>{if(i)out+=(w.left-wR(r.ws[i-1])>h*0.9?'\t':' ');out+=w.text;});return out;}).join('\n');}
+// --- Auflösung ---
+// Beginn nach Starttag, Ende nach dem Tag, an dem der Dienst endet (Übergabezeit). Feiertage wie Sa/So.
+function timesOn(def,date,isHol){const we=d=>d.getDay()===0||d.getDay()===6||(isHol?!!isHol(d):false);const hw=def.weStart!=null;
+  const y=date.getFullYear(),m=date.getMonth()+1,dd=date.getDate();const w0=hw&&we(date);const s=w0?def.weStart:def.start,pe=w0?def.weEnd:def.end;
+  const endDay=mkDate(y,m,dd+(pe<=s?1:0));const e=hw&&we(endDay)?def.weEnd:def.end;
+  const start=mkDate(y,m,dd,Math.floor(s/60),s%60);let end=mkDate(endDay.getFullYear(),endDay.getMonth()+1,endDay.getDate(),Math.floor(e/60),e%60);
+  if(end<=start)end=mkDate(endDay.getFullYear(),endDay.getMonth()+1,endDay.getDate()+1,Math.floor(e/60),e%60);return[start,end];}
+const timeText=d=>d.kind!=='timed'?'':`${fmtMin(d.start)}–${fmtMin(d.end)}`+(d.weStart!=null?`, Sa/So/Feiertag ${fmtMin(d.weStart)}–${fmtMin(d.weEnd)}`:'');
+function timed(wp,e,title,s,en){const y=e.date.getFullYear(),m=e.date.getMonth()+1,d=e.date.getDate();
+  return{wp,date:e.date,code:e.code,title,allDay:false,start:mkDate(y,m,d,Math.floor(s/60),s%60),end:mkDate(y,m,d+(en<=s?1:0),Math.floor(en/60),en%60),note:e.note};}
+function resolveEntries(entries,book,wp,isHol){
+  const shifts=[],unknown={};let off=0;
+  for(const e of entries){const def=book.lookup(e.code);
+    if(e.start!=null&&e.end!=null){shifts.push(timed(wp,e,def?def.label:e.code,e.start,e.end));continue;}
+    if(!def){unknown[e.code]=(unknown[e.code]||0)+1;continue;}
+    if(def.kind==='off')off++;else if(def.kind==='allDay')shifts.push({wp,date:e.date,code:e.code,title:def.label,allDay:true,note:e.note});
+    else{const[a,b]=timesOn(def,e.date,isHol);shifts.push({wp,date:e.date,code:e.code,title:def.label,allDay:false,start:a,end:b,note:e.note});}}
+  shifts.sort((a,b)=>(a.start||a.date)-(b.start||b.date));
+  return{shifts,unknown:Object.keys(unknown).sort((a,b)=>unknown[b]-unknown[a]),unknownCount:unknown,off};
+}
+function suggestFromEntries(code,entries){const t=new Set(entries.filter(e=>e.code===code&&e.start!=null).map(e=>e.start+'-'+e.end));
+  if(t.size!==1)return null;const[s,e]=[...t][0].split('-').map(Number);return makeDef(code,code,'timed',s,e);}
+function applyPrivacy(shifts,neutral){return neutral?shifts.map(s=>s.allDay?{wp:s.wp,date:s.date,code:'ABW',title:'Abwesend',allDay:true,note:null}:s):shifts;}
+
+// --- ICS ---
+async function sha1hex(t){if(globalThis.crypto?.subtle){const b=await crypto.subtle.digest('SHA-1',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+  let h=0x811c9dc5;for(const ch of t){h^=ch.codePointAt(0);h=Math.imul(h,16777619)>>>0;}return h.toString(16).padStart(20,'0');}
+const icsEsc=v=>String(v).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+function fold(line){const enc=new TextEncoder();let out='',n=0;for(const ch of line){const l=enc.encode(ch).length;if(n+l>75){out+='\r\n ';n=1;}out+=ch;n+=l;}return out;}
+const icsD=d=>`${pad(d.getFullYear(),4)}${pad(d.getMonth()+1)}${pad(d.getDate())}`;
+const icsL=d=>`${icsD(d)}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+const TZ=['BEGIN:VTIMEZONE','TZID:Europe/Berlin','BEGIN:DAYLIGHT','TZOFFSETFROM:+0100','TZOFFSETTO:+0200','TZNAME:CEST','DTSTART:19700329T020000','RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU','END:DAYLIGHT','BEGIN:STANDARD','TZOFFSETFROM:+0200','TZOFFSETTO:+0100','TZNAME:CET','DTSTART:19701025T030000','RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU','END:STANDARD','END:VTIMEZONE'];
+async function buildIcs(name,shifts,locations={},now=new Date()){
+  const st=`${icsD(new Date(now.getTime()+now.getTimezoneOffset()*6e4))}T${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}${pad(now.getUTCSeconds())}Z`;
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Dienstplan-App//Web-Test//DE','CALSCALE:GREGORIAN','METHOD:PUBLISH',`X-WR-CALNAME:${icsEsc(name)}`,'X-WR-TIMEZONE:Europe/Berlin',...TZ];
+  const cnt={};
+  for(const s of shifts){const base=(await sha1hex(`${s.wp}|${isoDate(s.date)}|${s.code}`)).slice(0,20);const n=cnt[base]=(cnt[base]??-1)+1;
+    lines.push('BEGIN:VEVENT',`UID:${n?base+'-'+n:base}@dienstplan.local`,`DTSTAMP:${st}`);
+    if(s.allDay){const d=s.date;lines.push(`DTSTART;VALUE=DATE:${icsD(d)}`,`DTEND;VALUE=DATE:${icsD(mkDate(d.getFullYear(),d.getMonth()+1,d.getDate()+1))}`,'TRANSP:TRANSPARENT');}
+    else lines.push(`DTSTART;TZID=Europe/Berlin:${icsL(s.start)}`,`DTEND;TZID=Europe/Berlin:${icsL(s.end)}`);
+    lines.push(`SUMMARY:${icsEsc(s.title)}`);const loc=locations[s.wp];if(!s.allDay&&loc&&loc.trim())lines.push(`LOCATION:${icsEsc(loc)}`);
+    lines.push(`DESCRIPTION:${icsEsc(['Kürzel: '+s.code,...(s.note?[s.note]:[])].join('\n'))}`,'END:VEVENT');}
+  lines.push('END:VCALENDAR');return lines.map(fold).join('\r\n')+'\r\n';
+}
+
+// --- XLSX/CSV lesen (eigener, kleiner Leser: kein Fremdcode, kein Netz) ---
+const xmlDec=s=>s.replace(/&(lt|gt|amp|quot|apos|#\d+|#x[0-9a-f]+);/gi,(_,e)=>({lt:'<',gt:'>',amp:'&',quot:'"',apos:"'"})[e.toLowerCase()]??String.fromCodePoint(e[1].toLowerCase()==='x'?parseInt(e.slice(2),16):+e.slice(1)));
+async function unzip(buf){
+  const dv=new DataView(buf),u8=new Uint8Array(buf);let eocd=-1;
+  for(let i=u8.length-22;i>=Math.max(0,u8.length-65557);i--)if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;}
+  if(eocd<0)throw new Error('Keine gültige .xlsx-Datei (kein ZIP).');
+  const n=dv.getUint16(eocd+10,true);let p=dv.getUint32(eocd+16,true);const files={};const td=new TextDecoder();
+  for(let i=0;i<n;i++){if(dv.getUint32(p,true)!==0x02014b50)throw new Error('ZIP beschädigt');
+    const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+    const name=td.decode(u8.subarray(p+46,p+46+nl));p+=46+nl+el+cl;
+    files[name]=async()=>{const start=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true);const data=u8.subarray(start,start+csize);
+      if(method===0)return td.decode(data);if(method!==8)throw new Error('ZIP-Kompression nicht unterstützt');
+      const out=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();return td.decode(out);};}
+  return files;
+}
+const attr=(tag,a)=>{const m=new RegExp(`\\s${a}="([^"]*)"`).exec(tag);return m?xmlDec(m[1]):null;};
+const colIdx=ref=>{let n=0;for(const ch of ref.match(/^[A-Z]+/)[0])n=n*26+ch.charCodeAt(0)-64;return n-1;};
+const DATE_IDS=new Set([14,15,16,17,22,27,30,36,50,57]),TIME_IDS=new Set([18,19,20,21,45,46,47]);
+async function xlsxToGrids(buf){
+  const z=await unzip(buf);const get=async n=>z[n]?await z[n]():null;
+  const wb=await get('xl/workbook.xml');if(!wb)throw new Error('Keine Excel-Arbeitsmappe gefunden.');
+  const d1904=/date1904="(1|true)"/.test(wb);
+  const rels=await get('xl/_rels/workbook.xml.rels')||'';const relMap={};
+  for(const m of rels.matchAll(/<Relationship\b[^>]*>/g))relMap[attr(m[0],'Id')]=attr(m[0],'Target');
+  const ss=[];const sst=await get('xl/sharedStrings.xml');
+  if(sst)for(const m of sst.matchAll(/<si>([\s\S]*?)<\/si>/g))ss.push(xmlDec([...m[1].replace(/<rPh\b[\s\S]*?<\/rPh>/g,'').matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(x=>x[1]).join('')));
+  const styles=await get('xl/styles.xml')||'';const custom={};
+  for(const m of styles.matchAll(/<numFmt\b[^>]*>/g))custom[+attr(m[0],'numFmtId')]=attr(m[0],'formatCode')||'';
+  const xfs=[];const cx=/<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/.exec(styles);
+  if(cx)for(const m of cx[1].matchAll(/<xf\b[^>]*>/g))xfs.push(+(attr(m[0],'numFmtId')||0));
+  const kindOf=s=>{const id=xfs[s]??0;if(DATE_IDS.has(id))return'date';if(TIME_IDS.has(id))return'time';const f=(custom[id]||'').replace(/"[^"]*"|\[[^\]]*\]|\\./g,'').toLowerCase();
+    if(/[dy]/.test(f)||/m{3,}/.test(f))return'date';if(/h|ss/.test(f))return'time';return null;};
+  const serial=v=>{const ms=Math.round((v-(d1904?-1462:0)-25569)*864e5);const d=new Date(ms);return mkDate(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate());};
+  const out={};
+  for(const m of wb.matchAll(/<sheet\b[^>]*>/g)){const name=attr(m[0],'name');let t=relMap[attr(m[0],'r:id')]||'';
+    t=t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.\//,'');const xml=await get(t);if(!xml)continue;const grid=[];
+    for(const rm of xml.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)){const r=+(attr(rm[0],'r')||grid.length+1)-1;const row=grid[r]=[];
+      for(const cm of (rm[2]||'').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){const tag='<c'+cm[1]+'>';const ref=attr(tag,'r');const c=ref?colIdx(ref):row.length;
+        const type=attr(tag,'t'),st=+(attr(tag,'s')||0),body=cm[2]||'';const vm=/<v>([\s\S]*?)<\/v>/.exec(body);let val='';
+        if(type==='s')val=vm?ss[+vm[1]]??'':'';else if(type==='inlineStr')val=xmlDec([...body.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(x=>x[1]).join(''));
+        else if(type==='b')val=vm&&vm[1]==='1'?'WAHR':'FALSCH';else if(type==='str'||type==='e')val=vm?xmlDec(vm[1]):'';
+        else if(vm){const n=+vm[1];const k=kindOf(st);if(k==='date'&&n>=1)val=isoDate(serial(n));else if(k==='time'){const mins=Math.round((n%1)*1440)%1440;val=fmtMin(mins);}else val=String(Number.isInteger(n)?n:n);}
+        row[c]=val;}
+      for(let i=0;i<row.length;i++)if(row[i]==null)row[i]='';}
+    for(let i=0;i<grid.length;i++)if(!grid[i])grid[i]=[];out[name]=grid;}
+  return out;
+}
+function csvToGrid(buf){
+  let text;try{text=new TextDecoder('utf-8',{fatal:true}).decode(buf);}catch{text=new TextDecoder('windows-1252').decode(buf);}
+  if(text.charCodeAt(0)===0xfeff)text=text.slice(1);const first=text.split('\n')[0];
+  const delim=(first.match(/;/g)||[]).length>=(first.match(/,/g)||[]).length?';':',';
+  const rows=[];let row=[],cell='',q=false;
+  for(let i=0;i<text.length;i++){const ch=text[i];
+    if(q){if(ch==='"'){if(text[i+1]==='"'){cell+='"';i++;}else q=false;}else cell+=ch;}
+    else if(ch==='"')q=true;else if(ch===delim){row.push(cell);cell='';}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell);if(row.some(c=>c!==''))rows.push(row);row=[];cell='';}
+    else cell+=ch;}
+  row.push(cell);if(row.some(c=>c!==''))rows.push(row);return rows;
+}
+// Beispielplan (fiktiv), wie tool/make_samples.dart
+function sampleGrids(){const pat=['F','F','S','S','N','N','X','X','U','FB'];
+  const team=[['Dienstplan Station 3 – Januar 2027'],['Name',...Array.from({length:31},(_,i)=>String(i+1))]];
+  ['Beispiel, Alex','Muster, Kim','Test, Sam'].forEach((n,i)=>team.push([n,...Array.from({length:31},(_,d)=>pat[(d+i*3)%pat.length])]));
+  const wd=['So','Mo','Di','Mi','Do','Fr','Sa'];const list=[['Datum','Tag','Dienst','Zeit']];
+  for(let d=1;d<=14;d++)list.push([`${pad(d)}.02.2027`,wd[mkDate(2027,2,d).getDay()],pat[d%pat.length],d===3?'07:30 - 16:00':'']);
+  return{'Teamplan':team,'Liste':list};}
+
+// --- Nachbearbeitung von OCR-Kürzeln gegen die bekannten Kürzel der Arbeitsstelle ---
+// Gibt {code, from} zurück; from ist gesetzt, wenn angeglichen wurde (für die Anzeige).
+const OCR_CANON={'0':'O','Q':'O','D':'O','1':'I','L':'I','|':'I','!':'I','J':'I','5':'S','$':'S','2':'Z','8':'B','6':'G'};
+function ocrCanon(t){return t.toUpperCase().replace(/\s+/g,'').split('').map(ch=>OCR_CANON[ch]||ch).join('');}
+function lev1(a,b){if(a===b)return 0;if(Math.abs(a.length-b.length)>1)return 2;let i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;
+  const ra=a.slice(i+1),rb=b.slice(i+1);return (ra===rb||a.slice(i)===rb||ra===b.slice(i))?1:2;}
+function matchOcrCode(raw,known){const cleaned=String(raw||'').trim().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}*)]+$/gu,'').replace(/\s+/g,' ');
+  if(!cleaned)return {code:''};
+  // "Uu80": derselbe Buchstabe doppelt in Groß/Klein ist fast immer ein Lesefehler
+  const un=cleaned.replace(/(\p{Lu})(\p{Ll})/gu,(a,x,y)=>x.toLowerCase()===y?x:a);if(un!==cleaned){const r=matchOcrCode(un,known);return {code:r.code,from:cleaned};}const ks=[...new Set(known||[])];const sq=t=>t.toUpperCase().replace(/\s+/g,'');
+  const pick=(f)=>{const m=ks.filter(f);return m.length===1?m[0]:null;};
+  let m=pick(k=>sq(k)===sq(cleaned));if(m)return {code:m,from:m===cleaned?undefined:cleaned};
+  const c=ocrCanon(cleaned);m=pick(k=>ocrCanon(k)===c);if(m)return {code:m,from:cleaned};
+  // Tabellenlinie links als "I" gelesen: "IT" -> "T"
+  if(/^[Il|!\[\]]/.test(cleaned)){const r=cleaned.slice(1).trim();m=r&&pick(k=>sq(k)===sq(r));if(m)return {code:m,from:cleaned};}
+  // doppelt gelesene Zeichen: "UU80" -> "U80", "S$2" -> "S2"
+  const ded=t=>ocrCanon(sq(t).replace(/(.)\1+/g,'$1'));const dd=ded(cleaned);m=pick(k=>ded(k)===dd);if(m)return {code:m,from:cleaned};
+  // ein Zeichen fehlt oder ist zu viel (keine Ersetzung: "U80" darf nicht zu "U50" werden)
+  if(sq(cleaned).length>=3){m=pick(k=>ocrCanon(k).length!==c.length&&lev1(ocrCanon(k),c)===1);if(m)return {code:m,from:cleaned};}
+  return {code:cleaned,from:cleaned===String(raw).trim()?undefined:String(raw).trim()};}
+
+// ===== Oberfläche =====
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const KEY='dienstplan-test-v1';
+const WD=['So','Mo','Di','Mi','Do','Fr','Sa'],MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+let st={wps:[],shifts:[],neutral:false,sel:null};
+let flow=null; // laufender Import
+let dl=null;   // downloads-Capability
+
+function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j){st={...st,...j};st.shifts=st.shifts.map(revive);}}catch{}
+  st.wps.forEach(w=>w.book=new CodeBook(w.book||{}));}
+function revive(s){const d=x=>x?new Date(x):null;return{...s,date:d(s.date),start:d(s.start),end:d(s.end)};}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st));}catch{}render();}
+const wp=()=>st.wps.find(w=>w.id===st.sel);
+const holOf=w=>d=>!!holidayName(d,w.region);
+const shiftsOf=id=>st.shifts.filter(s=>s.wp===id).sort((a,b)=>(a.start||a.date)-(b.start||b.date));
+const descr=s=>{const d=s.date;const day=`${WD[d.getDay()]} ${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')}.`;
+  if(s.allDay)return`${day} · ganztags`;const t=x=>`${String(x.getHours()).padStart(2,'0')}:${String(x.getMinutes()).padStart(2,'0')}`;return`${day} · ${t(s.start)}–${t(s.end)}`;};
+const cls=s=>s.allDay?'ad':(s.start.getHours()>=18||s.start.getHours()<4)?'nt':'dy';
+function toast(msg,bad){const t=$('toast');t.textContent=msg;t.className=bad?'show bad':'show';clearTimeout(toast.h);toast.h=setTimeout(()=>t.className='',5000);}
+
+// --- Arbeitsstellen ---
+function renderWps(){
+  $('wplist').innerHTML=st.wps.length?st.wps.map(w=>`<button class="wp${w.id===st.sel?' on':''}" data-id="${esc(w.id)}"><b>${esc(w.name)}</b><small>${esc(w.address||'ohne Adresse')} · ${shiftsOf(w.id).length} Dienste · ${w.book.list().length} Kürzel</small></button>`).join('')
+    :'<p class="muted">Noch keine Arbeitsstelle. Lege eine an, z. B. „Klinikum Nord“.</p>';
+}
+function addWp(e){e.preventDefault();const name=$('wpname').value.trim();if(!name)return;
+  const w={id:Date.now().toString(36),name,address:$('wpaddr').value.trim(),region:$('wpreg').value||null,book:new CodeBook(),person:null};
+  st.wps.push(w);st.sel=w.id;$('wpname').value='';$('wpaddr').value='';save();}
+
+// --- Import ---
+async function onFile(f){if(!f)return;if(!wp())return toast('Bitte zuerst eine Arbeitsstelle anlegen oder auswählen.',1);
+  const ext=f.name.split('.').pop().toLowerCase();
+  try{const buf=await f.arrayBuffer();
+    if(ext==='xls')return toast('Das alte Excel-Format (.xls) wird nicht unterstützt. Bitte als .xlsx oder .csv speichern.',1);
+    const grids=ext==='xlsx'?await xlsxToGrids(buf):{Tabelle:csvToGrid(buf)};startFlow(grids,f.name);}
+  catch(err){toast('Datei konnte nicht gelesen werden: '+err.message,1);}
+  finally{$('file').value='';}}
+function startFlow(input,src){
+  // Kürzel-Tabellen ("Dienst | Beginn | Ende") vorab erkennen und getrennt anbieten.
+  const grids={},tables=[];for(const[k,g]of Object.entries(input)){const defs=parseCodeTable(g,new Date().getFullYear());if(defs)tables.push([k,defs]);else grids[k]=g;}
+  flow={grids,tables,learned:0,src,sheet:null,year:null,month:null,res:null};step();}
+const ALL='Alle Blätter zusammen';
+function askTable(){const w=wp();const[name,defs]=flow.tables[0];
+  const t=m=>`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+  const line=d=>{const o=w.book.lookup(d.code);const tail=!o?'':(o.start===d.start&&o.end===d.end)?' <span class="muted">(unverändert)</span>':` <span class="muted">(bisher: ${esc(o.label)})</span>`;
+    return`<li><b>${esc(d.code)}</b> ${t(d.start)}–${t(d.end)}${tail}</li>`;};
+  $('stage').innerHTML=`<h3>Kürzel-Tabelle „${esc(name)}“ gefunden</h3><p class="muted">${defs.length} Dienste mit Zeiten. Ins Kürzelbuch von „${esc(w.name)}“ übernehmen?</p>
+  <ul class="shifts cols">${defs.map(line).join('')}</ul><div class="row"><button class="pri" id="tok">Übernehmen</button><button id="tskip">Überspringen</button></div>${cancelBtn()}`;
+  const next=()=>{flow.tables.shift();step();};
+  $('tok').onclick=()=>{defs.forEach(d=>w.book.learn(d));flow.learned+=defs.length;save();next();};
+  $('tskip').onclick=next;bindCancel();show();}
+function mergeResults(rs){const p=rs.find(r=>r.needsPerson);if(p)return p;
+  return{layout:rs[0].layout,entries:rs.flatMap(r=>r.entries).sort((a,b)=>a.date-b.date),people:[],warnings:rs.flatMap(r=>r.warnings)};}
+function step(){
+  if(flow.tables.length)return askTable();
+  if(!Object.keys(flow.grids).length){const n=flow.learned;flow=null;render();return toast(n?`${n} Kürzel gelernt.`:'Nichts importiert.',!n);}
+  const w=wp();const o={defaultYear:new Date().getFullYear(),year:flow.year,month:flow.month,personName:w.person};
+  const usable={};for(const[k,g]of Object.entries(flow.grids)){const r=parsePlan(g,o);if(r.layout!=='unknown')usable[k]=r;}
+  const names=Object.keys(usable);
+  if(!names.length){flow=null;render();return toast('Kein Dienstplan erkannt. Erwartet: Spalte mit Datum + Kürzel, oder Kopfzeile mit Tagen 1–31 und einer Zeile pro Person.',1);}
+  if(!flow.sheet&&names.length===1)flow.sheet=names[0];
+  const canMerge=names.length>1&&names.every(n=>!usable[n].needsMonth);
+  if(!flow.sheet)return ask('Welches Blatt?',canMerge?'Bei einem Monat pro Blatt: „Alle Blätter zusammen“ wählen.':'',[...(canMerge?[ALL]:[]),...names].map(n=>[n,()=>{flow.sheet=n;step();}]));
+  const r=flow.sheet===ALL?mergeResults(Object.values(usable)):usable[flow.sheet];if(!r){flow.sheet=null;return step();}
+  if(r.needsMonth)return askMonth();
+  if(r.needsPerson){if(!r.people.length){flow=null;render();return toast('Keine Personenzeilen gefunden.',1);}
+    return ask(r.layout==='columns'?'Welche Spalte bist du?':'Welche Zeile bist du?','Die App merkt sich die Antwort für den nächsten Plan dieser Arbeitsstelle.',r.people.map(p=>[p,()=>{w.person=p;save();step();}]));}
+  if(!r.entries.length){flow=null;render();return toast('Keine Einträge gefunden.',1);}
+  flow.res=r;nextUnknown();
+}
+function ask(title,sub,opts){$('stage').innerHTML=`<h3>${esc(title)}</h3>${sub?`<p class="muted">${esc(sub)}</p>`:''}<div class="opts">${opts.map((o,i)=>`<button class="opt" data-i="${i}">${esc(o[0])}</button>`).join('')}</div>${cancelBtn()}`;
+  $('stage').querySelectorAll('.opt').forEach(b=>b.onclick=()=>opts[+b.dataset.i][1]());bindCancel();show();}
+function askMonth(){const now=new Date();const y=now.getFullYear();
+  $('stage').innerHTML=`<h3>Für welchen Monat gilt der Plan?</h3><p class="muted">Im Plan stand kein Monat, nur Tage 1–31.</p>
+  <div class="row"><select id="am">${MON.map((m,i)=>`<option value="${i+1}"${i===now.getMonth()?' selected':''}>${m}</option>`).join('')}</select>
+  <select id="ay">${[y-1,y,y+1,y+2].map(v=>`<option${v===y?' selected':''}>${v}</option>`).join('')}</select><button class="pri" id="amok">Weiter</button></div>${cancelBtn()}`;
+  $('amok').onclick=()=>{flow.month=+$('am').value;flow.year=+$('ay').value;step();};bindCancel();show();}
+const cancelBtn=()=>'<button class="link" id="cancel">Import abbrechen</button>';
+function bindCancel(){$('cancel').onclick=()=>{flow=null;render();};}
+function show(){$('stage').hidden=false;$('stage').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest'});}
+
+function nextUnknown(){if(flow?.quickReturn){const q=flow.quickReturn;save();q.after();return;}const w=wp();const r=resolveEntries(flow.res.entries,w.book,w.id,holOf(w));
+  if(r.unknown.length)return askCode(r.unknown[0],r.unknownCount[r.unknown[0]],r.unknown.length);preview(r);}
+function askCode(code,count,left){
+  const w=wp();const sug=suggestFromEntries(code,flow.res.entries)||suggestFor(code,w.book);const known=w.book.list().map(d=>d.code);
+  const t=m=>m==null?'':`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+  let kind=sug?.kind||'timed';
+  $('stage').innerHTML=`<h3>Was bedeutet „${esc(code)}“?</h3>
+  <p class="muted">${count?`Kommt ${count}× im Plan vor`:'Neues Kürzel'}${left>1?` · noch ${left-1} weitere unbekannte Kürzel`:''}.${sug?' Vorschlag – bitte prüfen, Zeiten unterscheiden sich je Betrieb.':''}</p>
+  ${known.length?`<label>Gleiche Bedeutung wie … <select id="calias"><option value="">– neues Kürzel –</option>${known.map(k=>`<option>${esc(k)}</option>`).join('')}</select></label>`:''}
+  <div id="cnew"><div class="seg" role="radiogroup">${[['timed','Dienst'],['allDay','Ganztags'],['off','Frei']].map(([k,l])=>`<button type="button" data-k="${k}" role="radio">${l}</button>`).join('')}</div>
+  <label id="clab">Titel im Kalender <input id="ctitle" value="${esc(sug?.label||code)}"></label>
+  <div class="row" id="ctimes"><label>Beginn <input type="time" id="cs" value="${t(sug?.start??360)}"></label><label>Ende <input type="time" id="ce" value="${t(sug?.end??840)}"></label></div>
+  <p class="hint" id="cnight"></p>
+  <label class="chk" id="cwel"><input type="checkbox" id="cwe"${sug?.weStart!=null?' checked':''}> Am Wochenende und an Feiertagen andere Zeiten</label>
+  <div class="row" id="cwet"><label>Sa/So/Ft Beginn <input type="time" id="cws" value="${t(sug?.weStart??sug?.start??360)}"></label><label>Sa/So/Ft Ende <input type="time" id="cwe2" value="${t(sug?.weEnd??sug?.end??840)}"></label></div>
+  <p class="hint" id="cwehint">Das Ende richtet sich nach dem Tag, an dem der Dienst endet. Bundesland für Feiertage: bei der Arbeitsstelle.</p></div><p class="err" id="cerr"></p>
+  <div class="row"><button class="pri" id="cok">Merken</button><button id="cign">Ignorieren</button></div>${cancelBtn()}`;
+  const upd=()=>{$('stage').querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-checked',b.dataset.k===kind));
+    $('clab').hidden=kind==='off';$('ctimes').hidden=kind!=='timed';const mm=v=>{const[a,b]=v.split(':');return a*60+ +b;};
+    const a=$('cs').value&&mm($('cs').value),b=$('ce').value&&mm($('ce').value);
+    $('cnight').textContent=kind!=='timed'||a===''||b===''?'':b===a?'24-Stunden-Dienst: endet am Folgetag zur selben Uhrzeit.':b<a?'Endet am Folgetag (Nachtdienst).':'';
+    $('cwel').hidden=kind!=='timed';$('cwet').hidden=$('cwehint').hidden=kind!=='timed'||!$('cwe').checked;
+    const al=$('calias');$('cnew').hidden=!!(al&&al.value);};
+  $('stage').querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{kind=b.dataset.k;upd();});
+  ['cs','ce','calias','cwe'].forEach(i=>$(i)&&($(i).oninput=upd));$('cwe').onchange=upd;upd();
+  $('cok').onclick=()=>{try{const al=$('calias')?.value;
+      if(al)w.book.learnAlias(code,al);
+      else{const mm=v=>{const[a,b]=v.split(':');return a*60+ +b;};
+        const tm=kind==='timed',we=tm&&$('cwe').checked;
+        w.book.learn(makeDef(code,kind==='off'?'frei':($('ctitle').value.trim()||code),kind,tm?mm($('cs').value):null,tm?mm($('ce').value):null,0,we?mm($('cws').value):null,we?mm($('cwe2').value):null));}
+      save();nextUnknown();}catch(e){$('cerr').textContent=e.message;}};
+  $('cign').onclick=()=>{w.book.learn(makeDef(code,'ignoriert','off'));save();nextUnknown();};
+  bindCancel();show();}
+function preview(r){
+  const ds=flow.res.entries.map(e=>e.date).sort((a,b)=>a-b);
+  $('stage').innerHTML=`<h3>Vorschau – bitte prüfen</h3><p class="muted">${esc(flow.src)} · ${isoDate(ds[0])} bis ${isoDate(ds.at(-1))} · ${r.shifts.length} Dienste${r.off?` · ${r.off} freie Tage ohne Termin`:''}</p>
+  ${flow.res.warnings.map(w=>`<p class="warn">${esc(w)}</p>`).join('')}
+  <ul class="shifts">${r.shifts.map(s=>`<li class="${cls(s)}"><b>${esc(s.title)}</b><span>${esc(descr(s))} · ${esc(s.code)}</span></li>`).join('')}</ul>
+  <div class="row"><button class="pri" id="pok">${r.shifts.length} Dienste übernehmen</button></div>${cancelBtn()}`;
+  $('pok').onclick=()=>{const w=wp();const from=ds[0],to=ds.at(-1);
+    st.shifts=st.shifts.filter(s=>!(s.wp===w.id&&s.date>=from&&s.date<=to)).concat(r.shifts);
+    flow.res.entries.forEach(e=>w.book.markUsed(e.code));flow=null;save();toast(`${r.shifts.length} Dienste übernommen.`);};
+  bindCancel();show();}
+
+// --- Schnellerfassung per Tippen ---
+function startQuick(y,m){const w=wp();if(!w)return;const now=new Date();y=y??now.getFullYear();m=m??now.getMonth()+1;const d=mkDate(y,m,1);y=d.getFullYear();m=d.getMonth()+1;
+  const codes={};for(const s of shiftsOf(w.id))if(s.date.getFullYear()===y&&s.date.getMonth()+1===m)codes[s.date.getDate()]=s.code;
+  const pal=w.book.list().sort((a,b)=>(b.uses-a.uses)||a.code.localeCompare(b.code));
+  flow={quick:true,y,m,codes,dirty:false,brush:flow?.quick?flow.brush:(pal[0]?.code??null)};drawQuick();}
+function drawQuick(){const w=wp(),q=flow;const pal=w.book.list().sort((a,b)=>(b.uses-a.uses)||a.code.localeCompare(b.code));
+  const days=new Date(q.y,q.m,0).getDate(),lead=(mkDate(q.y,q.m,1).getDay()+6)%7;const n=Object.keys(q.codes).length;
+  let cells=['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=>`<div class="qh">${x}</div>`).join('')+'<div></div>'.repeat(lead);
+  for(let d=1;d<=days;d++){const dt=mkDate(q.y,q.m,d);const hol=holidayName(dt,w.region);const c=q.codes[d];const def=c?w.book.lookup(c):null;
+    cells+=`<button class="qd${dt.getDay()%6===0||hol?' we':''}${c?(def?.kind==='off'?' off':' on'):''}" data-d="${d}" aria-label="${d}. ${esc(hol||'')} ${esc(c||'leer')}" title="${esc(hol||'')}"><small>${d}</small><b>${esc(c||'')}</b></button>`;}
+  $('stage').innerHTML=`<h3>Schnellerfassung</h3><p class="muted">${pal.length?'Kürzel wählen, dann auf die Tage tippen. Nochmal tippen löscht.':'Lege zuerst ein Kürzel an.'}</p>
+  <div class="row qnav"><button id="qprev" aria-label="Voriger Monat">‹</button><b>${MON[q.m-1]} ${q.y}</b><button id="qnext" aria-label="Nächster Monat">›</button></div>
+  <div class="chips">${pal.map(d=>`<button class="chip${q.brush===d.code?' sel':''}" data-c="${esc(d.code)}" title="${esc(d.kind==='timed'?d.label+' · '+timeText(d):d.label)}">${esc(d.code)}</button>`).join('')}
+  <button class="chip${q.brush===null?' sel':''}" data-c="">⌫ Leeren</button><button class="chip" id="qnew">+ Neues Kürzel</button></div>
+  <div class="qgrid">${cells}</div>
+  <div class="row"><button class="pri" id="qsave"${q.dirty?'':' disabled'}>${n} Tage speichern</button><button class="link" id="cancel">Schließen</button></div>`;
+  $('stage').querySelectorAll('.chip[data-c]').forEach(b=>b.onclick=()=>{q.brush=b.dataset.c||null;drawQuick();});
+  $('stage').querySelectorAll('.qd').forEach(b=>b.onclick=()=>{const d=+b.dataset.d;if(q.brush===null||q.codes[d]===q.brush)delete q.codes[d];else q.codes[d]=q.brush;q.dirty=true;drawQuick();});
+  const go=dl=>{if(q.dirty&&!confirmDiscard())return;startQuick(q.y,q.m+dl);};$('qprev').onclick=()=>go(-1);$('qnext').onclick=()=>go(1);
+  $('cancel').onclick=()=>{if(q.dirty&&!confirmDiscard())return;flow=null;render();};
+  $('qnew').onclick=()=>{$('qnewbox')?.remove();$('qnew').insertAdjacentHTML('afterend',`<span id="qnewbox" class="row"><input id="qnc" placeholder="z. B. NA V2 N" aria-label="Neues Kürzel"><button id="qnok">Weiter</button></span>`);
+    $('qnc').focus();$('qnok').onclick=()=>{const c=$('qnc').value.trim();if(!c)return;q.after=()=>{q.brush=w.book.lookup(c)?.code??null;flow=q;drawQuick();};
+      flow={res:{entries:[]},quickReturn:q};askCode(c,0,1);};};
+  $('qsave').onclick=()=>{const es=Object.entries(q.codes).map(([d,c])=>({date:mkDate(q.y,q.m,+d),code:c,start:null,end:null,note:null}));
+    const r=resolveEntries(es,w.book,w.id,holOf(w));if(r.unknown.length)return toast('Unbekannte Kürzel: '+r.unknown.join(', '),1);
+    const from=mkDate(q.y,q.m,1),to=mkDate(q.y,q.m,new Date(q.y,q.m,0).getDate());
+    st.shifts=st.shifts.filter(s=>!(s.wp===w.id&&s.date>=from&&s.date<=to)).concat(r.shifts);es.forEach(e=>w.book.markUsed(e.code));
+    q.dirty=false;save();flow=q;drawQuick();toast(`${r.shifts.length} Dienste für ${MON[q.m-1]} ${q.y} gespeichert.`);};
+  show();}
+// Kein window.confirm (blockiert die Seite): eigener Hinweis per zweitem Klick.
+function confirmDiscard(){if(flow.warned)return true;flow.warned=true;toast('Nicht gespeichert. Zum Verwerfen nochmal klicken.',1);return false;}
+// --- Foto: Texterkennung im Browser (Tesseract.js, eigene Dateien unter tess/) ---
+let tessWorker=null;
+function loadScript(src){return new Promise((ok,bad)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>bad(new Error('Die Foto-Erkennung ist in dieser Version nicht enthalten. Nutze die installierbare Web-App oder füge den Text unten ein.'));document.head.appendChild(s);});}
+async function getWorker(stat){if(tessWorker)return tessWorker;
+  if(!window.Tesseract){stat('Lade Texterkennung …');await loadScript('tess/tesseract.min.js');}
+  const base=new URL('tess/',location.href).href;
+  tessWorker=await Tesseract.createWorker('deu',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base.replace(/\/$/,''),gzip:true,workerBlobURL:false,
+    logger:m=>{if(m.status)stat(`${({'loading tesseract core':'Lade Programm','initializing tesseract':'Starte','loading language traineddata':'Lade Sprachdaten','initializing api':'Starte','recognizing text':'Erkenne Text'})[m.status]||m.status} … ${Math.round((m.progress||0)*100)} %`);}});
+  await tessWorker.setParameters({preserve_interword_spaces:'1',tessedit_pageseg_mode:'6'}); // 6: ein Textblock; lieferte bei Tabellen die besten Zeilen
+  return tessWorker;}
+async function onPhoto(f){if(!f)return;if(!wp()){$('photo').value='';return toast('Bitte zuerst eine Arbeitsstelle anlegen oder auswählen.',1);}
+  const stat=t=>$('photostat').textContent=t;
+  try{stat('Bild wird vorbereitet …');
+    // Über ein Canvas: Drehung aus EXIF ist dann für Anzeige und Erkennung gleich; sehr große Fotos verkleinern.
+    const bmp=await createImageBitmap(f);const sc=Math.min(1,3000/Math.max(bmp.width,bmp.height));
+    const cv=document.createElement('canvas');cv.width=Math.round(bmp.width*sc);cv.height=Math.round(bmp.height*sc);cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);bmp.close?.();
+    const w=await getWorker(stat);const {data}=await w.recognize(cv,{},{blocks:true});
+    const words=[];for(const b of data.blocks||[])for(const p of b.paragraphs||[])for(const l of p.lines||[]){const li=words.length;for(const x of l.words||[]){const t=x.text.trim();if(!t||x.confidence<20)continue;
+      words.push({text:t,left:x.bbox.x0/cv.width*1000,top:x.bbox.y0/cv.height*1000,width:(x.bbox.x1-x.bbox.x0)/cv.width*1000,height:(x.bbox.y1-x.bbox.y0)/cv.height*1000,line:li});}}
+    stat(`${words.length} Wörter erkannt.`);
+    if(words.length>=20)return pickColumn(cv,words);
+    toText(wordsToText(words));
+  }catch(e){stat('');toast('Texterkennung fehlgeschlagen: '+e.message,1);}
+  finally{$('photo').value='';}}
+// Zweiter Durchgang: jede Zelle der Spalte einzeln ausschneiden, gerade drehen, vergrößern und als eine Zeile lesen.
+// Danach an die bekannten Kürzel der Arbeitsstelle angleichen. Ändert grid direkt; gibt die Angleichungen zurück.
+async function refineCells(cv,words,band,grid,w,stat){const rects=cellRects(words,band[0],band[1],new Date().getFullYear());
+  const known=[...Object.keys(w.book.defs),...Object.keys(w.book.aliases)];const worker=tessWorker;const notes=[];
+  const byDate={};rects.forEach(r=>byDate[r.date]=r);
+  await worker.setParameters({tessedit_pageseg_mode:'7'});
+  try{for(let i=0;i<grid.length;i++){const row=grid[i];if(row.length<2)continue;const r=byDate[row[0]];let txt=row[1]||'';
+      if(r){stat(`Lese Zelle ${i} von ${grid.length-1} genauer …`);const c=cellCanvas(cv,r);const {data}=await worker.recognize(c);if(data.text.trim())txt=data.text.trim();}
+      const m=matchOcrCode(txt,known);if(m.from&&m.code&&m.from!==m.code)notes.push(`${m.from} → ${m.code}`);row[1]=m.code;}}
+  finally{await worker.setParameters({tessedit_pageseg_mode:'6'});}
+  return [...new Set(notes)];}
+function cellCanvas(cv,r){const W=cv.width,H=cv.height,bw=r.x1-r.x0,bh=r.y1-r.y0;
+  const x0=(r.x0+0.1*bw)/1000*W,x1=(r.x1-0.1*bw)/1000*W,y0=(r.y0+0.08*bh)/1000*H,y1=(r.y1-0.08*bh)/1000*H;
+  const cw=x1-x0,ch=y1-y0,s=Math.max(1,48/ch)*3,pad=20;const out=document.createElement('canvas');
+  out.width=Math.round(cw*s)+2*pad;out.height=Math.round(ch*s)+2*pad;const x=out.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,out.width,out.height);
+  x.save();x.translate(out.width/2,out.height/2);x.scale(s,s);x.rotate(-Math.atan(r.slope*H/W));x.imageSmoothingQuality='high';
+  x.drawImage(cv,-(x0+cw/2),-(y0+ch/2));x.restore();
+  // Graustufen und Kontrast strecken (1 %-Grenzen), wie im Test gemessen
+  const d=x.getImageData(0,0,out.width,out.height),p=d.data,hist=new Array(256).fill(0),g=new Uint8Array(p.length/4);
+  for(let i=0;i<g.length;i++){g[i]=(p[i*4]*299+p[i*4+1]*587+p[i*4+2]*114)/1000|0;hist[g[i]]++;}
+  let lo=0,hi=255,acc=0,cut=g.length*0.01;while(lo<255&&(acc+=hist[lo])<cut)lo++;acc=0;while(hi>0&&(acc+=hist[hi])<cut)hi--;const sc=hi>lo?255/(hi-lo):1;
+  const Wd=out.width,Hd=out.height;for(let i=0;i<g.length;i++)g[i]=Math.max(0,Math.min(255,(g[i]-lo)*sc));
+  // Tabellenlinien entfernen: Zeilen/Spalten, die überwiegend dunkel sind, weiß machen (sonst liest die Erkennung "I", "[" oder "-").
+  const dark=v=>v<200;for(let y=0;y<Hd;y++){let n=0;for(let xx=0;xx<Wd;xx++)if(dark(g[y*Wd+xx]))n++;if(n>Wd*0.6)for(let xx=0;xx<Wd;xx++)g[y*Wd+xx]=255;}
+  for(let xx=0;xx<Wd;xx++){let n=0;for(let y=0;y<Hd;y++)if(dark(g[y*Wd+xx]))n++;if(n>Hd*0.6)for(let y=0;y<Hd;y++)g[y*Wd+xx]=255;}
+  for(let i=0;i<g.length;i++){p[i*4]=p[i*4+1]=p[i*4+2]=g[i];}x.putImageData(d,0,0);return out;}
+function toText(t){$('ocrtext').value=t;if($('ocrnote'))$('ocrnote').textContent='';$('ocrtext').focus();$('ocrtext').scrollIntoView({block:'center'});toast('Bitte den erkannten Text prüfen und dann „Text einlesen“.');}
+function pickColumn(cv,words){const w=wp();let band=null,name=null;
+  // Zuordnung auf gerade gerückten Koordinaten (schräge Fotos), Anzeige auf den Originalen.
+  const lw=deskewWords(words);
+  const g=findName(w.person,lw);if(g){band=bandAround(g,lw);name=w.person;}
+  flow={pick:true};
+  const draw=()=>{const c=$('pickcv');const x=c.getContext('2d');x.drawImage(cv,0,0);const sx=c.width/1000,sy=c.height/1000;
+    x.strokeStyle='rgba(0,168,98,.45)';x.lineWidth=Math.max(1,c.width/800);for(const o of words)x.strokeRect(o.left*sx,o.top*sy,o.width*sx,o.height*sy);
+    if(band){x.fillStyle='rgba(0,168,98,.2)';x.fillRect(band[0]*sx,0,(band[1]-band[0])*sx,c.height);x.fillStyle='#00a862';x.fillRect(band[0]*sx-2,0,4,c.height);x.fillRect(band[1]*sx-2,0,4,c.height);}
+    $('pickinfo').textContent=band?`Markiert: ${name||'eigener Bereich'}. Ränder unten feinjustieren, falls Einträge fehlen.`:'Teamplan? Tippe im Bild auf deinen Namen in der Kopfzeile.';
+    $('pickok').disabled=!band;if(band){$('pl').value=Math.round(band[0]);$('pr').value=Math.round(band[1]);}$('pedges').hidden=!band;};
+  $('stage').innerHTML=`<h3>Deine Spalte</h3><p class="muted" id="pickinfo"></p><div class="pick"><canvas id="pickcv" width="${cv.width}" height="${cv.height}" role="img" aria-label="Foto mit erkannten Wörtern"></canvas></div>
+  <div class="row" id="pedges"><label>Linker Rand <input type="range" id="pl" min="0" max="1000"></label><label>Rechter Rand <input type="range" id="pr" min="0" max="1000"></label></div>
+  <div class="row"><button class="pri" id="pickok">Diese Spalte lesen</button><button id="pickall">Ganzes Foto</button></div>${cancelBtn()}`;
+  $('pickcv').onclick=e=>{const r=e.target.getBoundingClientRect();const px=(e.clientX-r.left)/r.width*1000,py=(e.clientY-r.top)/r.height*1000;
+    let hit=null,best=Infinity;for(const o of words){const dx=px<o.left?o.left-px:px>o.left+o.width?px-o.left-o.width:0,dy=py<o.top?o.top-py:py>o.top+o.height?py-o.top-o.height:0;if(dx+dy<best){best=dx+dy;hit=o;}}
+    // Tipp auf einen Eintrag statt auf den Namen (oder Name nicht erkannt, z. B. im Schatten):
+    // Spalte aus den Wörtern senkrecht unter/über der Tippstelle schätzen.
+    const isEntry=!hit||best>15||hit.text.length<=4||w.book.lookup(hit.text);
+    if(isEntry){const col=words.filter(o=>px>=o.left-3&&px<=o.left+o.width+3);if(col.length<3)return toast('Hier wurde nichts erkannt. Tippe auf einen Eintrag deiner Spalte oder stelle die Ränder unten ein.',1);
+      const cx=col.map(o=>o.left+o.width/2).sort((a,b)=>a-b),mid=cx[Math.floor(cx.length/2)];const near=col.filter(o=>Math.abs(o.left+o.width/2-mid)<15);
+      const l=Math.min(...near.map(o=>o.left)),r=Math.max(...near.map(o=>o.left+o.width));band=[Math.max(0,l-4),Math.min(1000,r+4)];name=null;draw();return;}
+    const h2=lw[words.indexOf(hit)];band=bandAround([h2],lw);name=nameAt(h2,lw);draw();};
+  const edge=()=>{const a=+$('pl').value,b=+$('pr').value;band=[Math.min(a,b),Math.max(a,b)];name=null;draw();};$('pl').oninput=edge;$('pr').oninput=edge;
+  $('pickok').onclick=async()=>{const yr=new Date().getFullYear();const grid=columnGrid(lw,band[0],band[1],yr);
+    if(name){w.person=name;save();}
+    $('pickok').disabled=true;let notes=[];
+    try{notes=await refineCells(cv,words,band,grid,w,t=>$('pickinfo').textContent=t);}catch(e){toast('Zweiter Lesedurchgang fehlgeschlagen, nehme den ersten: '+e.message,1);}
+    if(grid.filter(r=>r.length>1).length<3)toast('In dieser Spalte wurden kaum Daten gefunden – bitte Text prüfen.',1);
+    flow=null;render();toText(grid.map(r=>r.join('\t')).join('\n'));
+    if(notes.length)$('ocrnote').textContent='Angeglichen an bekannte Kürzel: '+notes.join(', ')+'. Bitte prüfen.';};
+  $('pickall').onclick=()=>{flow=null;render();toText(wordsToText(words));};
+  bindCancel();draw();show();}
+// --- Ausgabe ---
+async function makeIcs(){const w=wp();return buildIcs(`Dienste ${w.name}`,applyPrivacy(shiftsOf(w.id),st.neutral),{[w.id]:w.address});}
+const STANDALONE=!window.claude; // eigenständige Web-App (nicht im Claude-Artifact)
+async function download(){const w=wp();const text=await makeIcs();const name=`Dienste_${w.name.replace(/[^\wÄÖÜäöüß-]+/g,'_')}.ics`;const blob=new Blob([text],{type:'text/calendar'});
+  try{if(dl){await dl.save({filename:name,data:blob});toast('Datei gespeichert.');return;}
+    // iPhone/Android: Teilen-Menü (dort "Kalender" oder "Dateien" wählen); sonst normaler Download.
+    const file=new File([blob],name,{type:'text/calendar'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});return;}catch(e){if(e.name==='AbortError')return;}}
+    const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
+    toast('Datei erstellt. Öffne sie, um die Dienste in den Kalender zu übernehmen.');}
+  catch(e){toast('Speichern abgelehnt oder nicht möglich. Nutze „Text anzeigen“ und kopiere ihn.',1);}}
+async function showIcs(){$('icsbox').hidden=!$('icsbox').hidden;if(!$('icsbox').hidden)$('icstext').value=await makeIcs();}
+async function copyIcs(){try{await navigator.clipboard.writeText($('icstext').value);toast('Kopiert. In eine Datei „dienste.ics“ einfügen und im Kalender öffnen.');}catch{$('icstext').select();toast('Kopieren nicht erlaubt – Text ist markiert.',1);}}
+
+function render(){
+  renderWps();const w=wp();
+  $('main').hidden=!w;$('empty').hidden=!!w;
+  if(!flow){$('stage').hidden=true;$('stage').innerHTML='';}
+  if(!w)return;
+  $('wptitle').textContent=w.name;$('wpsub').textContent=(w.address||'ohne Adresse')+(w.region?` · Feiertage ${STATES[w.region]}`:' · nur bundesweite Feiertage');
+  const list=shiftsOf(w.id);let cur='',html='';const today=isoDate(new Date());
+  for(const s of list){const k=`${MON[s.date.getMonth()]} ${s.date.getFullYear()}`;if(k!==cur){if(cur)html+='</ul>';cur=k;html+=`<h4>${k}</h4><ul class="shifts">`;}
+    html+=`<li class="${cls(s)}${isoDate(s.date)===today?' today':''}"><b>${esc(s.title)}</b><span>${esc(descr(s))} · ${esc(s.code)}</span></li>`;}
+  $('shiftlist').innerHTML=list.length?html+'</ul>':'<p class="muted">Noch keine Dienste. Lies oben einen Plan ein – zum Ausprobieren den Beispielplan.</p>';
+  $('outbtns').hidden=!list.length;$('dlbtn').hidden=!dl&&!STANDALONE;
+  const defs=w.book.list();const al=Object.entries(w.book.aliases);
+  $('codes').innerHTML=defs.length?defs.map(d=>`<li><b>${esc(d.code)}</b><span>${esc(d.kind==='timed'?`${d.label} · ${timeText(d)}${crosses(d)?' (+1 Tag)':''}`:d.kind==='allDay'?d.label+' · ganztags':'kein Termin')}${al.filter(a=>a[1]===d.code).length?' · auch: '+esc(al.filter(a=>a[1]===d.code).map(a=>a[0]).join(', ')):''}</span><button class="x" data-c="${esc(d.code)}" aria-label="Kürzel ${esc(d.code)} vergessen">×</button></li>`).join('')
+    :'<p class="muted">Noch nichts gelernt. Beim ersten Import fragt die Seite nach unbekannten Kürzeln.</p>';
+  $('person').textContent=w.person?`Eigene Zeile im Teamplan: ${w.person}`:'';$('forgetp').hidden=!w.person;
+  $('neutral').checked=st.neutral;
+}
+
+{
+  load();
+  $('wpform').onsubmit=addWp;
+  $('quickbtn').onclick=()=>startQuick();
+  $('wpreg').innerHTML='<option value="">nur bundesweite Feiertage</option>'+Object.entries(STATES).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');
+  $('wplist').onclick=e=>{const b=e.target.closest('.wp');if(b){st.sel=b.dataset.id;flow=null;save();}};
+  $('file').onchange=e=>onFile(e.target.files[0]);
+  $('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over');};
+  $('drop').ondragleave=()=>$('drop').classList.remove('over');
+  $('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');onFile(e.dataTransfer.files[0]);};
+  $('sample').onclick=()=>{if(!wp())return;startFlow(sampleGrids(),'Beispielplan (fiktiv)');};
+  $('sampleq').onclick=()=>{if(!wp())return;startFlow({'Kürzel':SAMPLE_Q.kuerzel,Januar:SAMPLE_Q.januar,Februar:SAMPLE_Q.februar},'Beispiel Teamplan quer');};
+  $('photo').onchange=e=>onPhoto(e.target.files[0]);
+  $('ocrgo').onclick=()=>{const t=$('ocrtext').value.trim();if(!t)return toast('Bitte zuerst Text einfügen.',1);startFlow({Text:textToGrid(t)},'eingefügter Text');};
+  $('codes').onclick=e=>{const b=e.target.closest('.x');if(b){wp().book.forget(b.dataset.c);save();}};
+  $('forgetp').onclick=()=>{wp().person=null;save();};
+  $('neutral').onchange=e=>{st.neutral=e.target.checked;save();};
+  $('dlbtn').onclick=download;$('showbtn').onclick=showIcs;$('copybtn').onclick=copyIcs;
+  $('delwp').onclick=()=>{const w=wp();$('confirm').hidden=false;$('confirmtxt').textContent=`„${w.name}“ mit allen Diensten und Kürzeln löschen?`;};
+  $('cno').onclick=()=>$('confirm').hidden=true;
+  $('cyes').onclick=()=>{const id=st.sel;st.wps=st.wps.filter(w=>w.id!==id);st.shifts=st.shifts.filter(s=>s.wp!==id);st.sel=st.wps[0]?.id||null;$('confirm').hidden=true;save();};
+  render();
+  window.claude?.use?.('downloads').then(x=>{dl=x;render();}).catch(()=>{});
+}
+}</script><script>
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+// Speicher als "dauerhaft" anfragen, damit der Browser die Daten nicht von selbst löscht
+navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{});
+</script></body></html>

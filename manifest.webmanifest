@@ -1,0 +1,16 @@
+{
+  "name": "Dienstplan-Test – Dienstplan in den Kalender",
+  "short_name": "Dienstplan-Test",
+  "description": "Dienstplan fotografieren oder als Excel einlesen und als Kalenderdatei übernehmen. Alles bleibt auf dem Gerät.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f5f0",
+  "theme_color": "#007a56",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
