@@ -70,6 +70,26 @@ ul.codes li .x{margin-left:auto;min-height:36px;padding:4px 12px;background:none
 #confirm{border:2px solid var(--red);border-radius:12px;padding:14px;margin:10px 0}
 .note{font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:12px;margin-top:30px}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
+
+header{background:linear-gradient(135deg,#00a862,#007a56);color:#fff;padding:22px 16px 20px}
+header h1{font-size:clamp(26px,5vw,40px)}header p{opacity:.92}
+.badge{background:rgba(255,255,255,.18);color:#fff}
+.photo-hero{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 6px 24px rgba(0,80,50,.08);margin-bottom:16px}
+.photo-hero.over{outline:3px dashed var(--g)}
+.ph-head{display:flex;gap:14px;align-items:flex-start}.ph-head h3{margin:0 0 2px;font-size:20px}
+.ph-head>svg{flex:none;width:44px;height:44px;padding:9px;border-radius:12px;background:var(--mist);stroke:var(--g)}
+svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ph-btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 6px}
+@media(max-width:520px){.ph-btns{grid-template-columns:1fr}}
+.bigbtn{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--mist);color:var(--ink);font:600 16px Inter,system-ui,sans-serif;cursor:pointer}
+.bigbtn svg{width:22px;height:22px}.bigbtn.pri{background:var(--g);border-color:var(--g);color:#fff}
+.bigbtn.small{min-height:44px;font-size:15px;align-self:flex-start}
+.bigbtn:has(input:focus-visible){outline:3px solid var(--g);outline-offset:2px}
+details.more{margin:10px 0}details.more summary{cursor:pointer;color:var(--mute);font-weight:600;padding:8px 0;min-height:44px;display:flex;align-items:center}
+.tile{border-radius:14px;border:1px solid var(--line);background:var(--card)}
+.wp{border-radius:12px}
+@media(max-width:520px){header{padding:16px 16px 14px}header p{display:none}.badge{margin-bottom:6px}}
+aside details summary{cursor:pointer;font-weight:600;color:var(--g);min-height:44px;display:flex;align-items:center}
 </style>
 </head>
 <body>
@@ -82,12 +102,13 @@ ul.codes li .x{margin-left:auto;min-height:36px;padding:4px 12px;background:none
 <aside>
 <h2>Arbeitsstellen</h2>
 <div id="wplist"></div>
+<details id="wpdetails" open><summary>+ Arbeitsstelle anlegen</summary>
 <form id="wpform">
 <label>Name <input id="wpname" placeholder="z. B. Klinikum Nord" autocomplete="off"></label>
 <label>Ort/Adresse (optional) <input id="wpaddr" placeholder="Straße, PLZ Ort" autocomplete="off"></label>
 <label>Bundesland (für Feiertage) <select id="wpreg"></select></label>
 <button class="pri" type="submit">Arbeitsstelle anlegen</button>
-</form>
+</form></details>
 <label style="flex-direction:row;align-items:center;gap:10px;margin-top:14px;color:var(--ink)"><input type="checkbox" id="neutral" style="min-height:auto;width:20px;height:20px"> Abwesenheiten (Urlaub, Krank …) in der .ics nur als „Abwesend“</label>
 </aside>
 <div>
@@ -95,16 +116,26 @@ ul.codes li .x{margin-left:auto;min-height:36px;padding:4px 12px;background:none
 <div id="main" hidden>
 <section>
 <h2 id="wptitle"></h2><p class="muted" id="wpsub"></p>
-<div class="import">
-<div class="tile"><h3>Per Tippen</h3><p class="muted">Monatskalender: Kürzel wählen, auf die Tage tippen. Geht für jeden Plan, auch ohne Datei.</p><button id="quickbtn">Schnellerfassung</button></div>
-<div class="tile" id="drop"><h3>Excel oder CSV</h3><p class="muted">.xlsx oder .csv auswählen oder hierher ziehen.</p><input type="file" id="file" accept=".xlsx,.xls,.csv,.txt"></div>
-<div class="tile"><h3>Beispielplan</h3><p class="muted">Fiktiver Teamplan Januar 2027 (drei Personen) und Liste Februar.</p><button id="sample">Beispiel laden</button></div>
-<div class="tile"><h3>Beispiel Teamplan quer</h3><p class="muted">Layout eines echten Plans (Namen erfunden): Kürzel-Tabelle plus Januar und Februar 2027, eine Spalte pro Person. Deine Spalte: „Test, Ich“.</p><button id="sampleq">Beispiel laden</button></div>
-<div class="tile"><h3>Foto</h3><p class="muted">Foto oder Bildschirmfoto wählen. Die Texterkennung läuft hier im Browser, das Bild wird nicht hochgeladen. Beim ersten Mal lädt sie einmalig ca. 5 MB Programmdaten von dieser Seite.</p>
-<input type="file" id="photo" accept="image/*" aria-label="Foto wählen"><p class="hint" id="photostat" aria-live="polite"></p>
-<p class="muted">Oder erkannten Text einfügen und korrigieren:</p>
-<p id="ocrnote" class="muted" aria-live="polite"></p><textarea id="ocrtext" placeholder="Januar 2027&#10;Mo 04.01. F&#10;Di 05.01. N 21:30 - 07:30&#10;Mi 06.01. U"></textarea><button id="ocrgo">Text einlesen</button></div>
+<div class="photo-hero" id="photodrop">
+<div class="ph-head"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>
+<div><h3>Dienstplan per Foto</h3><p class="muted">Gerade von oben, ohne Schatten, ganzer Plan im Bild. Das Foto bleibt auf diesem Gerät.</p></div></div>
+<div class="ph-btns">
+<label class="bigbtn pri"><input type="file" id="photocam" accept="image/*" capture="environment" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto aufnehmen</label>
+<label class="bigbtn"><input type="file" id="photo" accept="image/*" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg>Aus Fotos wählen</label>
+<button type="button" class="bigbtn" id="pastebtn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 11h6M9 15h4"/></svg>Foto einfügen</button>
 </div>
+<p class="hint" id="photostat" aria-live="polite"></p>
+<details class="more"><summary>Erkannten Text selbst einfügen oder korrigieren</summary>
+<p id="ocrnote" class="muted" aria-live="polite"></p><textarea id="ocrtext" placeholder="Januar 2027&#10;Mo 04.01. F&#10;Di 05.01. N 21:30 - 07:30&#10;Mi 06.01. U"></textarea><button id="ocrgo">Text einlesen</button></details>
+</div>
+<div class="import">
+<div class="tile" id="drop"><h3>Excel oder CSV</h3><p class="muted">.xlsx oder .csv auswählen oder hierher ziehen.</p><label class="bigbtn small"><input type="file" id="file" accept=".xlsx,.xls,.csv,.txt" hidden>Datei wählen</label></div>
+<div class="tile"><h3>Per Tippen</h3><p class="muted">Kürzel wählen, auf die Tage tippen. Geht für jeden Plan.</p><button id="quickbtn">Schnellerfassung</button></div>
+</div>
+<details class="more"><summary>Beispiele ausprobieren</summary><div class="import">
+<div class="tile"><h3>Beispielplan</h3><p class="muted">Fiktiver Teamplan Januar 2027 (drei Personen) und Liste Februar.</p><button id="sample">Beispiel laden</button></div>
+<div class="tile"><h3>Beispiel Teamplan quer</h3><p class="muted">Kürzel-Tabelle plus Januar und Februar 2027, eine Spalte pro Person (erfunden). Deine Spalte: „Test, Ich“.</p><button id="sampleq">Beispiel laden</button></div>
+</div></details>
 <div id="stage" hidden aria-live="polite"></div>
 </section>
 <section>
@@ -552,7 +583,7 @@ function renderWps(){
 }
 function addWp(e){e.preventDefault();const name=$('wpname').value.trim();if(!name)return;
   const w={id:Date.now().toString(36),name,address:$('wpaddr').value.trim(),region:$('wpreg').value||null,book:new CodeBook(),person:null};
-  st.wps.push(w);st.sel=w.id;$('wpname').value='';$('wpaddr').value='';save();}
+  st.wps.push(w);st.sel=w.id;$('wpname').value='';$('wpaddr').value='';$('wpdetails').open=false;save();}
 
 // --- Import ---
 async function onFile(f){if(!f)return;if(!wp())return toast('Bitte zuerst eine Arbeitsstelle anlegen oder auswählen.',1);
@@ -704,7 +735,7 @@ async function onPhoto(f){if(!f)return;if(!wp()){$('photo').value='';return toas
     if(words.length>=20)return pickColumn(cv,words);
     toText(wordsToText(words));
   }catch(e){stat('');toast('Texterkennung fehlgeschlagen: '+e.message,1);}
-  finally{$('photo').value='';}}
+  finally{$('photo').value='';$('photocam').value='';}}
 // Zweiter Durchgang: jede Zelle der Spalte einzeln ausschneiden, gerade drehen, vergrößern und als eine Zeile lesen.
 // Danach an die bekannten Kürzel der Arbeitsstelle angleichen. Ändert grid direkt; gibt die Angleichungen zurück.
 async function refineCells(cv,words,band,grid,w,stat){const rects=cellRects(words,band[0],band[1],new Date().getFullYear());
@@ -731,7 +762,7 @@ function cellCanvas(cv,r){const W=cv.width,H=cv.height,bw=r.x1-r.x0,bh=r.y1-r.y0
   const dark=v=>v<200;for(let y=0;y<Hd;y++){let n=0;for(let xx=0;xx<Wd;xx++)if(dark(g[y*Wd+xx]))n++;if(n>Wd*0.6)for(let xx=0;xx<Wd;xx++)g[y*Wd+xx]=255;}
   for(let xx=0;xx<Wd;xx++){let n=0;for(let y=0;y<Hd;y++)if(dark(g[y*Wd+xx]))n++;if(n>Hd*0.6)for(let y=0;y<Hd;y++)g[y*Wd+xx]=255;}
   for(let i=0;i<g.length;i++){p[i*4]=p[i*4+1]=p[i*4+2]=g[i];}x.putImageData(d,0,0);return out;}
-function toText(t){$('ocrtext').value=t;if($('ocrnote'))$('ocrnote').textContent='';$('ocrtext').focus();$('ocrtext').scrollIntoView({block:'center'});toast('Bitte den erkannten Text prüfen und dann „Text einlesen“.');}
+function toText(t){$('ocrtext').closest('details').open=true;$('ocrtext').value=t;if($('ocrnote'))$('ocrnote').textContent='';$('ocrtext').focus();$('ocrtext').scrollIntoView({block:'center'});toast('Bitte den erkannten Text prüfen und dann „Text einlesen“.');}
 function pickColumn(cv,words){const w=wp();let band=null,name=null;
   // Zuordnung auf gerade gerückten Koordinaten (schräge Fotos), Anzeige auf den Originalen.
   const lw=deskewWords(words);
@@ -780,7 +811,7 @@ async function copyIcs(){try{await navigator.clipboard.writeText($('icstext').va
 
 function render(){
   renderWps();const w=wp();
-  $('main').hidden=!w;$('empty').hidden=!!w;
+  $('main').hidden=!w;$('empty').hidden=!!w;if(!st.wps.length)$('wpdetails').open=true;
   if(!flow){$('stage').hidden=true;$('stage').innerHTML='';}
   if(!w)return;
   $('wptitle').textContent=w.name;$('wpsub').textContent=(w.address||'ohne Adresse')+(w.region?` · Feiertage ${STATES[w.region]}`:' · nur bundesweite Feiertage');
@@ -808,7 +839,16 @@ function render(){
   $('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');onFile(e.dataTransfer.files[0]);};
   $('sample').onclick=()=>{if(!wp())return;startFlow(sampleGrids(),'Beispielplan (fiktiv)');};
   $('sampleq').onclick=()=>{if(!wp())return;startFlow({'Kürzel':SAMPLE_Q.kuerzel,Januar:SAMPLE_Q.januar,Februar:SAMPLE_Q.februar},'Beispiel Teamplan quer');};
-  $('photo').onchange=e=>onPhoto(e.target.files[0]);
+  $('photo').onchange=e=>onPhoto(e.target.files[0]);$('photocam').onchange=e=>{onPhoto(e.target.files[0]);e.target.value='';};
+  // Foto einfügen: Zwischenablage (Taste oder Knopf) und Ziehen auf die Foto-Karte
+  const imgOf=items=>{for(const it of items||[]){if(it.kind==='file'&&it.type.startsWith('image/'))return it.getAsFile();}return null;};
+  document.addEventListener('paste',e=>{if(e.target.closest&&e.target.closest('textarea,input'))return;const f=imgOf(e.clipboardData&&e.clipboardData.items);if(f){e.preventDefault();onPhoto(f);}});
+  $('pastebtn').onclick=async()=>{try{if(!navigator.clipboard||!navigator.clipboard.read)throw new Error('x');const items=await navigator.clipboard.read();
+      for(const it of items){const t=it.types.find(x=>x.startsWith('image/'));if(t){const b=await it.getType(t);return onPhoto(new File([b],'eingefuegt.'+t.split('/')[1],{type:t}));}}
+      toast('In der Zwischenablage ist kein Bild. Bild zuerst kopieren (z. B. in Fotos: Teilen → Kopieren).',1);}
+    catch(e){toast('Einfügen hat der Browser nicht erlaubt. Nimm „Aus Fotos wählen“.',1);}};
+  const pd=$('photodrop');pd.ondragover=e=>{e.preventDefault();pd.classList.add('over');};pd.ondragleave=()=>pd.classList.remove('over');
+  pd.ondrop=e=>{e.preventDefault();pd.classList.remove('over');const f=[...(e.dataTransfer.files||[])].find(x=>x.type.startsWith('image/'));if(f)onPhoto(f);};
   $('ocrgo').onclick=()=>{const t=$('ocrtext').value.trim();if(!t)return toast('Bitte zuerst Text einfügen.',1);startFlow({Text:textToGrid(t)},'eingefügter Text');};
   $('codes').onclick=e=>{const b=e.target.closest('.x');if(b){wp().book.forget(b.dataset.c);save();}};
   $('forgetp').onclick=()=>{wp().person=null;save();};
