@@ -90,6 +90,7 @@ details.more{margin:10px 0}details.more summary{cursor:pointer;color:var(--mute)
 .wp{border-radius:12px}
 @media(max-width:520px){header{padding:16px 16px 14px}header p{display:none}.badge{margin-bottom:6px}}
 aside details summary{cursor:pointer;font-weight:600;color:var(--g);min-height:44px;display:flex;align-items:center}
+.notes{margin:12px 0;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px}.notes ul{list-style:none;padding:0;margin:6px 0 0}.notes li{margin:6px 0}.notes .chk{flex-direction:row;align-items:flex-start;gap:8px}.notes input{min-height:auto;width:20px;height:20px;flex:none}
 </style>
 </head>
 <body>
@@ -110,6 +111,8 @@ aside details summary{cursor:pointer;font-weight:600;color:var(--g);min-height:4
 <button class="pri" type="submit">Arbeitsstelle anlegen</button>
 </form></details>
 <label style="flex-direction:row;align-items:center;gap:10px;margin-top:14px;color:var(--ink)"><input type="checkbox" id="neutral" style="min-height:auto;width:20px;height:20px"> Abwesenheiten (Urlaub, Krank …) in der .ics nur als „Abwesend“</label>
+<button class="link" id="delall">Alle Daten auf diesem Gerät löschen</button>
+<div id="allconfirm" hidden><p>Alle Arbeitsstellen, Dienste und gelernten Kürzel löschen? Das lässt sich nicht rückgängig machen.</p><div class="row"><button class="pri" id="allyes" style="background:var(--red);border-color:var(--red);color:#fff">Alles löschen</button><button id="allno">Abbrechen</button></div></div>
 </aside>
 <div>
 <div id="empty"><h2>Los geht’s</h2><p class="muted">Lege zuerst eine Arbeitsstelle an. Danach kannst du einen Plan einlesen – oder den eingebauten Beispielplan.</p></div>
@@ -141,7 +144,9 @@ aside details summary{cursor:pointer;font-weight:600;color:var(--g);min-height:4
 <section>
 <h2>Kommende und importierte Dienste</h2>
 <div class="legend"><span><i style="background:#00a862"></i>Tagdienst</span><span><i style="background:#3f51b5"></i>Nachtdienst</span><span><i style="background:#c58b00"></i>ganztags</span></div>
-<div class="row" id="outbtns" hidden><button class="pri" id="dlbtn" hidden>.ics herunterladen</button><button id="showbtn">.ics-Text anzeigen</button></div>
+<div class="row" id="outbtns" hidden><button class="pri" id="dlbtn" hidden>.ics herunterladen</button><button id="sharebtn" hidden>Teilen …</button><button id="dlall" hidden>Alle erneut exportieren</button><button id="showbtn">.ics-Text anzeigen</button></div>
+<p class="hint">Exportiert werden nur Dienste, die noch nicht im Kalender sind. So entstehen beim erneuten Import keine doppelten Termine.</p>
+<div id="stale" class="warn" hidden><b>Im Kalender veraltet:</b> Diese Termine hast du schon exportiert, der neue Plan sieht anders aus. Bitte im Kalender von Hand löschen, die App kann das nicht.<ul id="stalelist"></ul><button id="staleok">Erledigt</button></div>
 <div id="icsbox" hidden><textarea id="icstext" readonly rows="10"></textarea><div class="row"><button id="copybtn">Kopieren</button></div></div>
 <div id="shiftlist"></div>
 </section>
@@ -152,7 +157,7 @@ aside details summary{cursor:pointer;font-weight:600;color:var(--g);min-height:4
 </section>
 <button id="delwp">Arbeitsstelle löschen</button>
 <div id="confirm" hidden><p id="confirmtxt"></p><div class="row"><button class="pri" id="cyes" style="background:var(--red);border-color:var(--red);color:#fff">Löschen</button><button id="cno">Abbrechen</button></div></div>
-<p class="note">Dienstplan-Test läuft komplett auf diesem Gerät, auch ohne Internet. Fotos, Pläne und Dienste werden nicht hochgeladen und nur in diesem Browser gespeichert. Foto: am besten gerade von oben, ohne Schatten, den ganzen Plan im Bild.</p>
+<p class="note">Dienstplan-Test läuft komplett auf diesem Gerät, auch ohne Internet. Fotos, Pläne und Dienste werden nicht hochgeladen und nur in diesem Browser gespeichert. Foto: am besten gerade von oben, ohne Schatten, den ganzen Plan im Bild.</p><p class="note"><b>Hinweis zum Hosting:</b> Diese Seite wird über GitHub Pages (GitHub Inc., USA) ausgeliefert. Beim Laden der App und bei Updates sieht GitHub, wie bei jeder Webseite, technisch deine IP-Adresse und Browserangaben. Deine Pläne, Fotos und Dienste werden dabei nicht übertragen. Nach der Installation läuft die App ohne Internet.</p>
 </div>
 </div>
 </main>
@@ -203,6 +208,12 @@ const SUGGEST={
 const MONTHS={januar:1,jan:1,'jänner':1,februar:2,feb:2,'märz':3,maerz:3,'mär':3,mrz:3,april:4,apr:4,mai:5,juni:6,jun:6,juli:7,jul:7,august:8,aug:8,september:9,sep:9,sept:9,oktober:10,okt:10,november:11,nov:11,dezember:12,dez:12};
 const WEEKDAYS=new Set(['mo','di','mi','do','fr','sa','so','montag','dienstag','mittwoch','donnerstag','freitag','samstag','sonntag','mon','tue','wed','thu','fri','sat','sun']);
 const isWeekday=s=>WEEKDAYS.has(String(s).trim().toLowerCase().replace(/[.,]/g,''));
+// Datum ohne Jahr: Jahr so wählen, dass der Wochentag passt (falls angegeben) und das Datum am nächsten an "heute" liegt.
+// Beispiel: Im Dezember eingelesenes "Fr 01.01." gehört ins neue Jahr.
+const WD_IDX={mo:1,montag:1,mon:1,di:2,dienstag:2,tue:2,mi:3,mittwoch:3,wed:3,do:4,donnerstag:4,thu:4,fr:5,freitag:5,fri:5,sa:6,samstag:6,sat:6,so:0,sonntag:0,sun:0};
+function rowWeekday(row){for(const c of row){const m=/^([a-zäöü]{2,10})[.,]?(\s|$)/.exec(String(c).trim().toLowerCase());if(m&&m[1] in WD_IDX)return WD_IDX[m[1]];}return null;}
+function yearShiftFor(date,wd,today){const c=[0,1,-1].map(k=>[k,mkDate(date.getFullYear()+k,date.getMonth()+1,date.getDate())]);
+  const m=wd==null?c:c.filter(([,d])=>d.getDay()===wd);let best=0,bd=Infinity;for(const[k,d]of(m.length?m:c)){const x=Math.abs(d-today);if(x<bd){bd=x;best=k;}}return best;}
 const L='A-Za-zÄÖÜäöü';
 const reDe=new RegExp(`^(?:[${L}]{2,10}\\.?,?\\s+)?(\\d{1,2})\\.(\\d{1,2})\\.(\\d{2}|\\d{4})?$`);
 const reIso=/^(\d{4})-(\d{2})-(\d{2})(?:[T ][\d:.]+)?$/;
@@ -242,13 +253,14 @@ function parsePlan(grid,o){
 }
 function tryList(grid,o){
   // Jahr aus Überschrift ("Juli 2027") für Daten ohne Jahr verwenden.
-  const hdr=detectMonthYear(grid);if(hdr)o={...o,defaultYear:hdr.year};
+  const hdr=detectMonthYear(grid);if(hdr)o={...o,defaultYear:hdr.year};const guess=!hdr&&o.today;
   const rows=[];
   for(let r=0;r<grid.length;r++)for(let c=0;c<grid[r].length;c++)if(parseDateCell(grid[r][c],o.defaultYear)){rows.push([r,c]);break;}
   const headerLike=grid.some(row=>row.filter(c=>parseDateCell(c,o.defaultYear)).length>=7);
   if(rows.length<3||headerLike)return null;
   const entries=[],warnings=[];let prev=null,shift=0;
   for(const[r,dc]of rows){const row=grid[r];const p=parseDateCell(row[dc],o.defaultYear);let date=p.date;
+    if(p.yearMissing&&guess&&prev===null)shift=yearShiftFor(date,rowWeekday(row),o.today);
     if(p.yearMissing){date=mkDate(date.getFullYear()+shift,date.getMonth()+1,date.getDate());
       if(prev&&(prev-date)/864e5>180){shift++;date=mkDate(date.getFullYear()+1,date.getMonth()+1,date.getDate());}}
     prev=date;
@@ -283,6 +295,7 @@ function tryColumns(grid,o){
   if(col==null)return{layout:'columns',entries:[],people,warnings,needsPerson:true};
   const entries=[];let prev=null,shift=0;
   for(const r of dateRows){const p=parseDateCell(grid[r][dateCol],defYear);let date=p.date;
+    if(p.yearMissing&&!hdr&&o.today&&prev===null)shift=yearShiftFor(date,rowWeekday(grid[r]),o.today);
     if(p.yearMissing){date=mkDate(date.getFullYear()+shift,date.getMonth()+1,date.getDate());
       if(prev&&(prev-date)/864e5>180){shift++;date=mkDate(date.getFullYear()+1,date.getMonth()+1,date.getDate());}}
     prev=date;if(col>=grid[r].length)continue;const cell=grid[r][col];if(!cell)continue;
@@ -560,14 +573,25 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const KEY='dienstplan-test-v1';
 const WD=['So','Mo','Di','Mi','Do','Fr','Sa'],MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
-let st={wps:[],shifts:[],neutral:false,sel:null};
+let st={wps:[],shifts:[],neutral:false,sel:null,stale:[]};
 let flow=null; // laufender Import
 let dl=null;   // downloads-Capability
 
-function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j){st={...st,...j};st.shifts=st.shifts.map(revive);}}catch{}
-  st.wps.forEach(w=>w.book=new CodeBook(w.book||{}));}
+let loadErr=null;
+function load(){let raw=null;try{raw=localStorage.getItem(KEY);}catch{}
+  try{const j=JSON.parse(raw||'null');if(j){st={...st,...j};st.wps=Array.isArray(st.wps)?st.wps:[];st.shifts=(Array.isArray(st.shifts)?st.shifts:[]).map(revive).filter(x=>x.date&&!isNaN(x.date));st.stale=Array.isArray(st.stale)?st.stale.map(revive):[];}}
+  catch(e){// Beschädigte Daten nicht stillschweigend überschreiben: Kopie behalten.
+    try{localStorage.setItem(KEY+'-defekt-'+Date.now(),raw);}catch{}st={wps:[],shifts:[],neutral:false,sel:null,stale:[]};loadErr='Gespeicherte Daten waren beschädigt und wurden zurückgesetzt. Eine Kopie liegt noch im Browser-Speicher.';}
+  st.wps.forEach(w=>w.book=new CodeBook(w.book||{}));if(st.sel&&!st.wps.some(w=>w.id===st.sel))st.sel=st.wps[0]?.id||null;}
 function revive(s){const d=x=>x?new Date(x):null;return{...s,date:d(s.date),start:d(s.start),end:d(s.end)};}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(st));}catch{}render();}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){toast('Speichern fehlgeschlagen ('+(e.name==='QuotaExceededError'?'Speicher voll':e.message)+'). Änderungen gehen beim Schließen verloren.',1);}render();}
+// Dienste eines Zeitraums ersetzen. Schon exportierte Termine, die es so nicht mehr gibt, als "im Kalender veraltet" merken.
+const skey=s=>`${isoDate(s.date)}|${s.code}|${s.allDay?'':+s.start+'-'+(+s.end)}`;
+function replaceRange(w,from,to,fresh){const inR=s=>s.wp===w.id&&s.date>=from&&s.date<=to;const old=st.shifts.filter(inR);
+  const nk=new Set(fresh.map(skey)),ok=new Set(old.filter(s=>s.exp).map(skey));
+  for(const s of old)if(s.exp&&!nk.has(skey(s)))st.stale.push({wp:s.wp,date:s.date,title:s.title,txt:descr(s)});
+  fresh.forEach(s=>{if(ok.has(skey(s)))s.exp=true;});
+  st.shifts=st.shifts.filter(s=>!inR(s)).concat(fresh);}
 const wp=()=>st.wps.find(w=>w.id===st.sel);
 const holOf=w=>d=>!!holidayName(d,w.region);
 const shiftsOf=id=>st.shifts.filter(s=>s.wp===id).sort((a,b)=>(a.start||a.date)-(b.start||b.date));
@@ -612,7 +636,7 @@ function mergeResults(rs){const p=rs.find(r=>r.needsPerson);if(p)return p;
 function step(){
   if(flow.tables.length)return askTable();
   if(!Object.keys(flow.grids).length){const n=flow.learned;flow=null;render();return toast(n?`${n} Kürzel gelernt.`:'Nichts importiert.',!n);}
-  const w=wp();const o={defaultYear:new Date().getFullYear(),year:flow.year,month:flow.month,personName:w.person};
+  const w=wp();const o={defaultYear:new Date().getFullYear(),today:new Date(),year:flow.year,month:flow.month,personName:w.person};
   const usable={};for(const[k,g]of Object.entries(flow.grids)){const r=parsePlan(g,o);if(r.layout!=='unknown')usable[k]=r;}
   const names=Object.keys(usable);
   if(!names.length){flow=null;render();return toast('Kein Dienstplan erkannt. Erwartet: Spalte mit Datum + Kürzel, oder Kopfzeile mit Tagen 1–31 und einer Zeile pro Person.',1);}
@@ -670,14 +694,20 @@ function askCode(code,count,left){
       save();nextUnknown();}catch(e){$('cerr').textContent=e.message;}};
   $('cign').onclick=()=>{w.book.learn(makeDef(code,'ignoriert','off'));save();nextUnknown();};
   bindCancel();show();}
+function noteBox(shifts){const n=shifts.map((s,i)=>[s,i]).filter(([s])=>s.note);if(!n.length)return'';
+  return`<div class="notes"><h4>Notizen im Plan (${n.length})</h4><p class="muted">Notizen können Namen oder Kürzel anderer Personen enthalten. Nur angehakte Notizen kommen in Kalender und .ics.</p>
+  <ul>${n.map(([s,i])=>`<li><label class="chk"><input type="checkbox" data-n="${i}"> <span>${esc(descr(s))}: „${esc(s.note)}“</span></label></li>`).join('')}</ul></div>`;}
 function preview(r){
   const ds=flow.res.entries.map(e=>e.date).sort((a,b)=>a-b);
   $('stage').innerHTML=`<h3>Vorschau – bitte prüfen</h3><p class="muted">${esc(flow.src)} · ${isoDate(ds[0])} bis ${isoDate(ds.at(-1))} · ${r.shifts.length} Dienste${r.off?` · ${r.off} freie Tage ohne Termin`:''}</p>
   ${flow.res.warnings.map(w=>`<p class="warn">${esc(w)}</p>`).join('')}
   <ul class="shifts">${r.shifts.map(s=>`<li class="${cls(s)}"><b>${esc(s.title)}</b><span>${esc(descr(s))} · ${esc(s.code)}</span></li>`).join('')}</ul>
+  ${noteBox(r.shifts)}
   <div class="row"><button class="pri" id="pok">${r.shifts.length} Dienste übernehmen</button></div>${cancelBtn()}`;
   $('pok').onclick=()=>{const w=wp();const from=ds[0],to=ds.at(-1);
-    st.shifts=st.shifts.filter(s=>!(s.wp===w.id&&s.date>=from&&s.date<=to)).concat(r.shifts);
+    // Notizen nur übernehmen, wenn sie angehakt sind (können Namen anderer Personen enthalten).
+    r.shifts.forEach((x,i)=>{if(x.note&&!$('stage').querySelector(`input[data-n="${i}"]`)?.checked)x.note=null;});
+    replaceRange(w,from,to,r.shifts);
     flow.res.entries.forEach(e=>w.book.markUsed(e.code));flow=null;save();toast(`${r.shifts.length} Dienste übernommen.`);};
   bindCancel();show();}
 
@@ -698,7 +728,7 @@ function drawQuick(){const w=wp(),q=flow;const pal=w.book.list().sort((a,b)=>(b.
   <div class="qgrid">${cells}</div>
   <div class="row"><button class="pri" id="qsave"${q.dirty?'':' disabled'}>${n} Tage speichern</button><button class="link" id="cancel">Schließen</button></div>`;
   $('stage').querySelectorAll('.chip[data-c]').forEach(b=>b.onclick=()=>{q.brush=b.dataset.c||null;drawQuick();});
-  $('stage').querySelectorAll('.qd').forEach(b=>b.onclick=()=>{const d=+b.dataset.d;if(q.brush===null||q.codes[d]===q.brush)delete q.codes[d];else q.codes[d]=q.brush;q.dirty=true;drawQuick();});
+  $('stage').querySelectorAll('.qd').forEach(b=>b.onclick=()=>{const d=+b.dataset.d;if(q.brush===null||q.codes[d]===q.brush)delete q.codes[d];else q.codes[d]=q.brush;q.dirty=true;q.warned=false;drawQuick();});
   const go=dl=>{if(q.dirty&&!confirmDiscard())return;startQuick(q.y,q.m+dl);};$('qprev').onclick=()=>go(-1);$('qnext').onclick=()=>go(1);
   $('cancel').onclick=()=>{if(q.dirty&&!confirmDiscard())return;flow=null;render();};
   $('qnew').onclick=()=>{$('qnewbox')?.remove();$('qnew').insertAdjacentHTML('afterend',`<span id="qnewbox" class="row"><input id="qnc" placeholder="z. B. NA V2 N" aria-label="Neues Kürzel"><button id="qnok">Weiter</button></span>`);
@@ -707,7 +737,7 @@ function drawQuick(){const w=wp(),q=flow;const pal=w.book.list().sort((a,b)=>(b.
   $('qsave').onclick=()=>{const es=Object.entries(q.codes).map(([d,c])=>({date:mkDate(q.y,q.m,+d),code:c,start:null,end:null,note:null}));
     const r=resolveEntries(es,w.book,w.id,holOf(w));if(r.unknown.length)return toast('Unbekannte Kürzel: '+r.unknown.join(', '),1);
     const from=mkDate(q.y,q.m,1),to=mkDate(q.y,q.m,new Date(q.y,q.m,0).getDate());
-    st.shifts=st.shifts.filter(s=>!(s.wp===w.id&&s.date>=from&&s.date<=to)).concat(r.shifts);es.forEach(e=>w.book.markUsed(e.code));
+    replaceRange(w,from,to,r.shifts);es.forEach(e=>w.book.markUsed(e.code));
     q.dirty=false;save();flow=q;drawQuick();toast(`${r.shifts.length} Dienste für ${MON[q.m-1]} ${q.y} gespeichert.`);};
   show();}
 // Kein window.confirm (blockiert die Seite): eigener Hinweis per zweitem Klick.
@@ -796,17 +826,20 @@ function pickColumn(cv,words){const w=wp();let band=null,name=null;
   $('pickall').onclick=()=>{flow=null;render();toText(wordsToText(words));};
   bindCancel();draw();show();}
 // --- Ausgabe ---
-async function makeIcs(){const w=wp();return buildIcs(`Dienste ${w.name}`,applyPrivacy(shiftsOf(w.id),st.neutral),{[w.id]:w.address});}
+const scoped=(w,all)=>shiftsOf(w.id).filter(s=>all||!s.exp);
+async function makeIcs(all){const w=wp();return buildIcs(`Dienste ${w.name}`,applyPrivacy(scoped(w,all),st.neutral),{[w.id]:w.address});}
+function markExp(w,all){scoped(w,all).forEach(s=>s.exp=true);save();}
 const STANDALONE=!window.claude; // eigenständige Web-App (nicht im Claude-Artifact)
-async function download(){const w=wp();const text=await makeIcs();const name=`Dienste_${w.name.replace(/[^\wÄÖÜäöüß-]+/g,'_')}.ics`;const blob=new Blob([text],{type:'text/calendar'});
-  try{if(dl){await dl.save({filename:name,data:blob});toast('Datei gespeichert.');return;}
-    // iPhone/Android: Teilen-Menü (dort "Kalender" oder "Dateien" wählen); sonst normaler Download.
-    const file=new File([blob],name,{type:'text/calendar'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});return;}catch(e){if(e.name==='AbortError')return;}}
-    const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
+async function download(all,share){const w=wp();if(!scoped(w,all).length)return toast('Keine neuen Dienste seit dem letzten Export.');const text=await makeIcs(all);const name=`Dienste_${w.name.replace(/[^\wÄÖÜäöüß-]+/g,'_')}.ics`;const blob=new Blob([text],{type:'text/calendar'});
+  try{if(dl){await dl.save({filename:name,data:blob});markExp(w,all);toast('Datei gespeichert.');return;}
+    // Direkter Download: Safari auf dem iPhone öffnet .ics damit im Kalender ("Alle hinzufügen").
+    // Teilen-Menü nur auf ausdrücklichen Wunsch (dort fehlt "Kalender" meist).
+    if(share){const file=new File([blob],name,{type:'text/calendar'});
+      if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});markExp(w,all);return;}catch(e){if(e.name==='AbortError')return;}}}
+    const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);markExp(w,all);
     toast('Datei erstellt. Öffne sie, um die Dienste in den Kalender zu übernehmen.');}
   catch(e){toast('Speichern abgelehnt oder nicht möglich. Nutze „Text anzeigen“ und kopiere ihn.',1);}}
-async function showIcs(){$('icsbox').hidden=!$('icsbox').hidden;if(!$('icsbox').hidden)$('icstext').value=await makeIcs();}
+async function showIcs(){$('icsbox').hidden=!$('icsbox').hidden;if(!$('icsbox').hidden)$('icstext').value=await makeIcs(true);}
 async function copyIcs(){try{await navigator.clipboard.writeText($('icstext').value);toast('Kopiert. In eine Datei „dienste.ics“ einfügen und im Kalender öffnen.');}catch{$('icstext').select();toast('Kopieren nicht erlaubt – Text ist markiert.',1);}}
 
 function render(){
@@ -817,9 +850,13 @@ function render(){
   $('wptitle').textContent=w.name;$('wpsub').textContent=(w.address||'ohne Adresse')+(w.region?` · Feiertage ${STATES[w.region]}`:' · nur bundesweite Feiertage');
   const list=shiftsOf(w.id);let cur='',html='';const today=isoDate(new Date());
   for(const s of list){const k=`${MON[s.date.getMonth()]} ${s.date.getFullYear()}`;if(k!==cur){if(cur)html+='</ul>';cur=k;html+=`<h4>${k}</h4><ul class="shifts">`;}
-    html+=`<li class="${cls(s)}${isoDate(s.date)===today?' today':''}"><b>${esc(s.title)}</b><span>${esc(descr(s))} · ${esc(s.code)}</span></li>`;}
+    html+=`<li class="${cls(s)}${isoDate(s.date)===today?' today':''}"><b>${esc(s.title)}</b><span>${esc(descr(s))} · ${esc(s.code)}${s.note?` · Notiz: ${esc(s.note)}`:''}</span></li>`;}
   $('shiftlist').innerHTML=list.length?html+'</ul>':'<p class="muted">Noch keine Dienste. Lies oben einen Plan ein – zum Ausprobieren den Beispielplan.</p>';
-  $('outbtns').hidden=!list.length;$('dlbtn').hidden=!dl&&!STANDALONE;
+  $('outbtns').hidden=!list.length;const nn=list.filter(s=>!s.exp).length,anyExp=list.some(s=>s.exp);
+  $('dlbtn').hidden=!dl&&!STANDALONE;$('dlbtn').textContent=anyExp?`.ics mit ${nn} neue${nn===1?"m":"n"} Dienst${nn===1?"":"en"}`:'.ics herunterladen';$('dlbtn').disabled=!nn;
+  $('dlall').hidden=(!dl&&!STANDALONE)||!anyExp;$('sharebtn').hidden=!STANDALONE||!navigator.canShare||!nn;$('dlall').textContent=`Alle ${list.length} erneut exportieren`;
+  const stl=st.stale.filter(x=>x.wp===w.id).sort((a,b)=>a.date-b.date);$('stale').hidden=!stl.length;
+  $('stalelist').innerHTML=stl.map(x=>`<li><b>${esc(x.title)}</b> <span>${esc(x.txt)}</span></li>`).join('');
   const defs=w.book.list();const al=Object.entries(w.book.aliases);
   $('codes').innerHTML=defs.length?defs.map(d=>`<li><b>${esc(d.code)}</b><span>${esc(d.kind==='timed'?`${d.label} · ${timeText(d)}${crosses(d)?' (+1 Tag)':''}`:d.kind==='allDay'?d.label+' · ganztags':'kein Termin')}${al.filter(a=>a[1]===d.code).length?' · auch: '+esc(al.filter(a=>a[1]===d.code).map(a=>a[0]).join(', ')):''}</span><button class="x" data-c="${esc(d.code)}" aria-label="Kürzel ${esc(d.code)} vergessen">×</button></li>`).join('')
     :'<p class="muted">Noch nichts gelernt. Beim ersten Import fragt die Seite nach unbekannten Kürzeln.</p>';
@@ -853,11 +890,15 @@ function render(){
   $('codes').onclick=e=>{const b=e.target.closest('.x');if(b){wp().book.forget(b.dataset.c);save();}};
   $('forgetp').onclick=()=>{wp().person=null;save();};
   $('neutral').onchange=e=>{st.neutral=e.target.checked;save();};
-  $('dlbtn').onclick=download;$('showbtn').onclick=showIcs;$('copybtn').onclick=copyIcs;
+  $('dlbtn').onclick=()=>download(false);$('dlall').onclick=()=>download(true);$('sharebtn').onclick=()=>download(false,true);
+  $('staleok').onclick=()=>{const id=st.sel;st.stale=st.stale.filter(x=>x.wp!==id);save();};$('showbtn').onclick=showIcs;$('copybtn').onclick=copyIcs;
   $('delwp').onclick=()=>{const w=wp();$('confirm').hidden=false;$('confirmtxt').textContent=`„${w.name}“ mit allen Diensten und Kürzeln löschen?`;};
   $('cno').onclick=()=>$('confirm').hidden=true;
-  $('cyes').onclick=()=>{const id=st.sel;st.wps=st.wps.filter(w=>w.id!==id);st.shifts=st.shifts.filter(s=>s.wp!==id);st.sel=st.wps[0]?.id||null;$('confirm').hidden=true;save();};
-  render();
+  $('delall').onclick=()=>{$('allconfirm').hidden=false;$('allyes').focus();};
+  $('allno').onclick=()=>$('allconfirm').hidden=true;
+  $('allyes').onclick=()=>{try{Object.keys(localStorage).filter(k=>k===KEY||k.startsWith(KEY+'-')).forEach(k=>localStorage.removeItem(k));}catch{}st={wps:[],shifts:[],neutral:false,sel:null,stale:[]};flow=null;$('allconfirm').hidden=true;$('icsbox').hidden=true;$('icstext').value='';$('ocrtext').value='';render();toast('Alle Daten auf diesem Gerät gelöscht.');};
+  $('cyes').onclick=()=>{const id=st.sel;st.wps=st.wps.filter(w=>w.id!==id);st.shifts=st.shifts.filter(s=>s.wp!==id);st.stale=st.stale.filter(x=>x.wp!==id);st.sel=st.wps[0]?.id||null;$('confirm').hidden=true;save();};
+  render();if(loadErr)toast(loadErr,1);
   window.claude?.use?.('downloads').then(x=>{dl=x;render();}).catch(()=>{});
 }
 }</script><script>
