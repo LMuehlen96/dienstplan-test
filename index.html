@@ -2,6 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-vQDYEuQk/IiQdSF27byaBYyGgZa6OOJ9VoJ92eLCXy0=' 'sha256-3glO3VOrN0gHrkGY6q1j5J4mVdhBkNEliS2p+2f+cK0='; worker-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dienstplan-Test</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -11,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#e9f5ee);--g:#00a862;--mist:light-dark(#eafaf2,#0f2419);--line:light-dark(#d6e6dc,#24402f);--mute:light-dark(#4d5a52,#9db5a6);--card:light-dark(#fff,#0b1c13);--warn:light-dark(#8a4b00,#ffc27a);--red:light-dark(#b3261e,#ff8a80)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -462,7 +463,8 @@ function applyPrivacy(shifts,neutral){return neutral?shifts.map(s=>s.allDay?{wp:
 // --- ICS ---
 async function sha1hex(t){if(globalThis.crypto?.subtle){const b=await crypto.subtle.digest('SHA-1',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
   let h=0x811c9dc5;for(const ch of t){h^=ch.codePointAt(0);h=Math.imul(h,16777619)>>>0;}return h.toString(16).padStart(20,'0');}
-const icsEsc=v=>String(v).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+// Sicherheit: jede Art Zeilenumbruch (auch einzelnes \r) maskieren, Steuerzeichen entfernen. Sonst könnte ein Plan fremde Kalenderfelder einschleusen.
+const icsEsc=v=>String(v).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r\n|\r|\n/g,'\\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,'');
 function fold(line){const enc=new TextEncoder();let out='',n=0;for(const ch of line){const l=enc.encode(ch).length;if(n+l>75){out+='\r\n ';n=1;}out+=ch;n+=l;}return out;}
 const icsD=d=>`${pad(d.getFullYear(),4)}${pad(d.getMonth()+1)}${pad(d.getDate())}`;
 const icsL=d=>`${icsD(d)}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
@@ -482,30 +484,40 @@ async function buildIcs(name,shifts,locations={},now=new Date()){
 
 // --- XLSX/CSV lesen (eigener, kleiner Leser: kein Fremdcode, kein Netz) ---
 const xmlDec=s=>s.replace(/&(lt|gt|amp|quot|apos|#\d+|#x[0-9a-f]+);/gi,(_,e)=>({lt:'<',gt:'>',amp:'&',quot:'"',apos:"'"})[e.toLowerCase()]??String.fromCodePoint(e[1].toLowerCase()==='x'?parseInt(e.slice(2),16):+e.slice(1)));
+// Grenzen gegen präparierte Dateien (ZIP-Bombe, riesige Zellbezüge). Echte Dienstpläne liegen weit darunter. Gleich in lib/core/grid_sources.dart.
+const LIMITS={file:15e6,entries:2000,unzipped:60e6,rows:20000,cols:1000,cells:2e6,cell:2000};
+const checkSize=buf=>{if(buf.byteLength>LIMITS.file)throw new Error('Datei ist zu groß (höchstens 15 MB).');};
+// Entpackt mit laufender Zählung: Die Größenangabe in der Datei kann gelogen sein.
+async function inflateLimited(data,budget){const rd=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();const parts=[];let n=0;
+  for(;;){const{done,value}=await rd.read();if(done)break;n+=value.length;if(n>budget.left){rd.cancel().catch(()=>{});throw new Error('Excel-Datei ist entpackt zu groß.');}parts.push(value);}
+  budget.left-=n;const out=new Uint8Array(n);let o=0;for(const x of parts){out.set(x,o);o+=x.length;}return out;}
 async function unzip(buf){
+  checkSize(buf);const budget={left:LIMITS.unzipped};
   const dv=new DataView(buf),u8=new Uint8Array(buf);let eocd=-1;
   for(let i=u8.length-22;i>=Math.max(0,u8.length-65557);i--)if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;}
   if(eocd<0)throw new Error('Keine gültige .xlsx-Datei (kein ZIP).');
-  const n=dv.getUint16(eocd+10,true);let p=dv.getUint32(eocd+16,true);const files={};const td=new TextDecoder();
+  const n=dv.getUint16(eocd+10,true);let p=dv.getUint32(eocd+16,true);if(n>LIMITS.entries)throw new Error('Excel-Datei enthält zu viele Teile.');const files=Object.create(null);const td=new TextDecoder();
   for(let i=0;i<n;i++){if(dv.getUint32(p,true)!==0x02014b50)throw new Error('ZIP beschädigt');
     const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
     const name=td.decode(u8.subarray(p+46,p+46+nl));p+=46+nl+el+cl;
     files[name]=async()=>{const start=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true);const data=u8.subarray(start,start+csize);
       if(method===0)return td.decode(data);if(method!==8)throw new Error('ZIP-Kompression nicht unterstützt');
-      const out=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();return td.decode(out);};}
+      return td.decode(await inflateLimited(data,budget));};}
   return files;
 }
 const attr=(tag,a)=>{const m=new RegExp(`\\s${a}="([^"]*)"`).exec(tag);return m?xmlDec(m[1]):null;};
-const colIdx=ref=>{let n=0;for(const ch of ref.match(/^[A-Z]+/)[0])n=n*26+ch.charCodeAt(0)-64;return n-1;};
+const colIdx=ref=>{const m=/^[A-Z]{1,3}(?=\d)/.exec(ref);if(!m)throw new Error('Ungültiger Zellbezug.');let n=0;for(const ch of m[0])n=n*26+ch.charCodeAt(0)-64;return n-1;};
+// Hinter dem letzten schließenden Tag steht nichts Lesbares; abschneiden verhindert sehr langsames Suchen in kaputten Dateien.
+const upto=(x,end)=>x.slice(0,x.lastIndexOf(end)+end.length);
 const DATE_IDS=new Set([14,15,16,17,22,27,30,36,50,57]),TIME_IDS=new Set([18,19,20,21,45,46,47]);
 async function xlsxToGrids(buf){
-  const z=await unzip(buf);const get=async n=>z[n]?await z[n]():null;
+  let cells=0;const z=await unzip(buf);const get=async n=>z[n]?await z[n]():null;
   const wb=await get('xl/workbook.xml');if(!wb)throw new Error('Keine Excel-Arbeitsmappe gefunden.');
   const d1904=/date1904="(1|true)"/.test(wb);
   const rels=await get('xl/_rels/workbook.xml.rels')||'';const relMap={};
   for(const m of rels.matchAll(/<Relationship\b[^>]*>/g))relMap[attr(m[0],'Id')]=attr(m[0],'Target');
   const ss=[];const sst=await get('xl/sharedStrings.xml');
-  if(sst)for(const m of sst.matchAll(/<si>([\s\S]*?)<\/si>/g))ss.push(xmlDec([...m[1].replace(/<rPh\b[\s\S]*?<\/rPh>/g,'').matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(x=>x[1]).join('')));
+  if(sst)for(const m of upto(sst,'</si>').matchAll(/<si>([\s\S]*?)<\/si>/g))ss.push(xmlDec([...m[1].replace(/<rPh\b[\s\S]*?<\/rPh>/g,'').matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(x=>x[1]).join('')));
   const styles=await get('xl/styles.xml')||'';const custom={};
   for(const m of styles.matchAll(/<numFmt\b[^>]*>/g))custom[+attr(m[0],'numFmtId')]=attr(m[0],'formatCode')||'';
   const xfs=[];const cx=/<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/.exec(styles);
@@ -516,18 +528,20 @@ async function xlsxToGrids(buf){
   const out={};
   for(const m of wb.matchAll(/<sheet\b[^>]*>/g)){const name=attr(m[0],'name');let t=relMap[attr(m[0],'r:id')]||'';
     t=t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.\//,'');const xml=await get(t);if(!xml)continue;const grid=[];
-    for(const rm of xml.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)){const r=+(attr(rm[0],'r')||grid.length+1)-1;const row=grid[r]=[];
-      for(const cm of (rm[2]||'').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){const tag='<c'+cm[1]+'>';const ref=attr(tag,'r');const c=ref?colIdx(ref):row.length;
+    for(const rm of upto(xml,'</row>').matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)){const r=+(attr(rm[0].slice(0,rm[0].indexOf('>')+1),'r')||grid.length+1)-1;if(!(r>=0))throw new Error('Ungültige Zeilennummer.');if(r>=LIMITS.rows)continue;const row=grid[r]=[];
+      for(const cm of (rm[2]||'').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){const tag='<c'+cm[1]+'>';const ref=attr(tag,'r');const c=ref?colIdx(ref):row.length;if(c>=LIMITS.cols)continue;
         const type=attr(tag,'t'),st=+(attr(tag,'s')||0),body=cm[2]||'';const vm=/<v>([\s\S]*?)<\/v>/.exec(body);let val='';
         if(type==='s')val=vm?ss[+vm[1]]??'':'';else if(type==='inlineStr')val=xmlDec([...body.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(x=>x[1]).join(''));
         else if(type==='b')val=vm&&vm[1]==='1'?'WAHR':'FALSCH';else if(type==='str'||type==='e')val=vm?xmlDec(vm[1]):'';
         else if(vm){const n=+vm[1];const k=kindOf(st);if(k==='date'&&n>=1)val=isoDate(serial(n));else if(k==='time'){const mins=Math.round((n%1)*1440)%1440;val=fmtMin(mins);}else val=String(Number.isInteger(n)?n:n);}
-        row[c]=val;}
+        row[c]=val.length>LIMITS.cell?val.slice(0,LIMITS.cell):val;}
+      cells+=row.length;if(cells>LIMITS.cells)throw new Error('Tabelle ist zu groß.');
       for(let i=0;i<row.length;i++)if(row[i]==null)row[i]='';}
     for(let i=0;i<grid.length;i++)if(!grid[i])grid[i]=[];out[name]=grid;}
   return out;
 }
 function csvToGrid(buf){
+  checkSize(buf);
   let text;try{text=new TextDecoder('utf-8',{fatal:true}).decode(buf);}catch{text=new TextDecoder('windows-1252').decode(buf);}
   if(text.charCodeAt(0)===0xfeff)text=text.slice(1);const first=text.split('\n')[0];
   const delim=(first.match(/;/g)||[]).length>=(first.match(/,/g)||[]).length?';':',';
@@ -579,10 +593,11 @@ let dl=null;   // downloads-Capability
 
 let loadErr=null;
 function load(){let raw=null;try{raw=localStorage.getItem(KEY);}catch{}
-  try{const j=JSON.parse(raw||'null');if(j){st={...st,...j};st.wps=Array.isArray(st.wps)?st.wps:[];st.shifts=(Array.isArray(st.shifts)?st.shifts:[]).map(revive).filter(x=>x.date&&!isNaN(x.date));st.stale=Array.isArray(st.stale)?st.stale.map(revive):[];}}
+  try{const j=JSON.parse(raw||'null');if(j){st={...st,...j};st.wps=Array.isArray(st.wps)?st.wps:[];st.shifts=(Array.isArray(st.shifts)?st.shifts:[]).map(revive).filter(x=>x.date&&!isNaN(x.date));st.stale=Array.isArray(st.stale)?st.stale.map(revive):[];
+      st.wps=st.wps.filter(w=>w&&typeof w==='object'&&typeof w.id==='string'&&typeof w.name==='string');st.wps.forEach(w=>w.book=new CodeBook(w.book||{}));}}
   catch(e){// Beschädigte Daten nicht stillschweigend überschreiben: Kopie behalten.
     try{localStorage.setItem(KEY+'-defekt-'+Date.now(),raw);}catch{}st={wps:[],shifts:[],neutral:false,sel:null,stale:[]};loadErr='Gespeicherte Daten waren beschädigt und wurden zurückgesetzt. Eine Kopie liegt noch im Browser-Speicher.';}
-  st.wps.forEach(w=>w.book=new CodeBook(w.book||{}));if(st.sel&&!st.wps.some(w=>w.id===st.sel))st.sel=st.wps[0]?.id||null;}
+  if(st.sel&&!st.wps.some(w=>w.id===st.sel))st.sel=st.wps[0]?.id||null;}
 function revive(s){const d=x=>x?new Date(x):null;return{...s,date:d(s.date),start:d(s.start),end:d(s.end)};}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){toast('Speichern fehlgeschlagen ('+(e.name==='QuotaExceededError'?'Speicher voll':e.message)+'). Änderungen gehen beim Schließen verloren.',1);}render();}
 // Dienste eines Zeitraums ersetzen. Schon exportierte Termine, die es so nicht mehr gibt, als "im Kalender veraltet" merken.
@@ -612,7 +627,7 @@ function addWp(e){e.preventDefault();const name=$('wpname').value.trim();if(!nam
 // --- Import ---
 async function onFile(f){if(!f)return;if(!wp())return toast('Bitte zuerst eine Arbeitsstelle anlegen oder auswählen.',1);
   const ext=f.name.split('.').pop().toLowerCase();
-  try{const buf=await f.arrayBuffer();
+  try{checkSize({byteLength:f.size});const buf=await f.arrayBuffer();
     if(ext==='xls')return toast('Das alte Excel-Format (.xls) wird nicht unterstützt. Bitte als .xlsx oder .csv speichern.',1);
     const grids=ext==='xlsx'?await xlsxToGrids(buf):{Tabelle:csvToGrid(buf)};startFlow(grids,f.name);}
   catch(err){toast('Datei konnte nicht gelesen werden: '+err.message,1);}
@@ -754,7 +769,7 @@ async function getWorker(stat){if(tessWorker)return tessWorker;
   return tessWorker;}
 async function onPhoto(f){if(!f)return;if(!wp()){$('photo').value='';return toast('Bitte zuerst eine Arbeitsstelle anlegen oder auswählen.',1);}
   const stat=t=>$('photostat').textContent=t;
-  try{stat('Bild wird vorbereitet …');
+  try{if(f.size>40e6)throw new Error('Bild ist zu groß (höchstens 40 MB).');stat('Bild wird vorbereitet …');
     // Über ein Canvas: Drehung aus EXIF ist dann für Anzeige und Erkennung gleich; sehr große Fotos verkleinern.
     const bmp=await createImageBitmap(f);const sc=Math.min(1,3000/Math.max(bmp.width,bmp.height));
     const cv=document.createElement('canvas');cv.width=Math.round(bmp.width*sc);cv.height=Math.round(bmp.height*sc);cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);bmp.close?.();
@@ -902,7 +917,8 @@ function render(){
   window.claude?.use?.('downloads').then(x=>{dl=x;render();}).catch(()=>{});
 }
 }</script><script>
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if(top!==self)document.documentElement.hidden=true;
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}));
 // Speicher als "dauerhaft" anfragen, damit der Browser die Daten nicht von selbst löscht
 navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{});
 </script></body></html>
